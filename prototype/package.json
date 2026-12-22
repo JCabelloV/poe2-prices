@@ -1,0 +1,6 @@
+{
+  "name": "poe2-prices-prototype",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node main.ts" }
+}
