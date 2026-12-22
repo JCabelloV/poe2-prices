@@ -1,5 +1,5 @@
 // Caché de una hora con red detrás. Decide qué usar cuando la red o el disco fallan.
-export const MAX_AGE = 3_600_000;
+const MAX_AGE = 3_600_000;
 
 export type Problem = "network" | "empty" | "invalid";
 export type Snapshot = { at: number; data: unknown };

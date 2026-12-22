@@ -124,7 +124,7 @@ Hay un cuarto aviso, `more-than-market`: tienes más unidades de las que se come
 - *`fetch_json`:* solo descarga de `https://poe.ninja/poe2/api/economy/`, sin redirecciones, con límite de 20 s y error si no es 2xx. Evita depender de CORS y de permisos de red en la webview.
 - *`read_cache` / `write_cache`:* JSON en el directorio de caché de la app, con escritura en temporal y renombrado.
 
-**Interfaz:** guarda `history` y `book`. `history` es una lista de sesiones. Copiar un objeto o empezar de cero añade una, y deshacer quita la última, así que también recupera lo borrado por error. Los precios se cargan al arrancar, al cambiar de liga, al pulsar «Reintentar» y al llegar una lectura si pasó 1 h. No usa un temporizador, porque una ventana oculta puede frenarlo.
+**Interfaz:** guarda `history` y `book`. `history` es una lista de sesiones. Copiar un objeto o empezar de cero añade una, y deshacer quita la última, así que también recupera lo borrado por error. Los precios se cargan al arrancar, al cambiar de liga, al pulsar «Reintentar» y al llegar una lectura si pasaron 5 minutos desde la última carga. Esa revisión solo descarga lo que ya tenga más de 1 h, contada desde su descarga. No usa un temporizador, porque una ventana oculta puede frenarlo.
 
 **Por comprobar en el juego real** (no está en los fixtures):
 - La frase «You cannot use this item» antes del nombre. La admito porque PoE 1 la usa.

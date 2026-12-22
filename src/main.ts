@@ -1,11 +1,14 @@
 // Dueño del estado. Cada cambio termina en paint().
 import { loadBook, type PriceBook } from "../core/book.ts";
-import { MAX_AGE, type Loaded } from "../core/cached.ts";
+import type { Loaded } from "../core/cached.ts";
 import { loadLeagues, type League } from "../core/leagues.ts";
 import type { DownReason } from "../core/messages.ts";
 import { add, EMPTY, type Session } from "../core/session.ts";
 import { leaguesResource, pricesResource, watchClipboard, type ClipboardEvent } from "./platform.ts";
 import { on, render } from "./view.ts";
+
+/** Cada cuánto se revisa la caché al copiar. Solo se descarga lo que ya tenga más de una hora. */
+const RECHECK = 5 * 60_000;
 
 const state = {
   history: [EMPTY] as Session[], // la última es la actual; deshacer quita una
@@ -86,7 +89,7 @@ function onClipboard(event: ClipboardEvent) {
   }
   const before = session();
   change(add(before, event.text));
-  if (session() !== before && Date.now() - state.loadedAt >= MAX_AGE) reload();
+  if (session() !== before && Date.now() - state.loadedAt >= RECHECK) reload();
 }
 
 function listen() {
