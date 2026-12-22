@@ -1,4 +1,5 @@
 // Lo que la ventana pide a Rust. Es el único módulo que conoce Tauri.
+import { recent, type Listing } from "../core/compare.ts";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { STACK_TYPES, type SourceType } from "../core/book.ts";
 import type { Resource } from "../core/cached.ts";
@@ -26,3 +27,15 @@ export function pricesResource(league: string, type: SourceType): Resource {
   const route = (STACK_TYPES as readonly string[]).includes(type) ? "exchange/current" : "stash/current/item";
   return resource(`${league}-${type}`, `${API}/${route}/overview?${new URLSearchParams({ league, type })}`);
 }
+
+// Los anuncios que copia el jugador, por liga. Solo salen de aquí al borrarlos o al caducar.
+const marketKey = (league: string | null) => `market-1:${league ?? ""}`;
+export function readMarket(league: string | null): Listing[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(marketKey(league)) ?? "[]");
+    return Array.isArray(saved) ? recent(saved, Date.now()) : [];
+  } catch {
+    return [];
+  }
+}
+export const writeMarket = (league: string | null, market: Listing[]) => localStorage.setItem(marketKey(league), JSON.stringify(market));

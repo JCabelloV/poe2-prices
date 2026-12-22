@@ -1,6 +1,6 @@
 // La sesión guarda lecturas, no precios. valueSession() las valora con el PriceBook que haya.
 import { STACK_TYPES, type PriceBook } from "./book.ts";
-import { parseItem, type Reading, type Unpriceable } from "./item.ts";
+import { parseItem, type Rare, type Reading, type Unpriceable } from "./item.ts";
 import { doubtsAbout, type Doubt } from "./doubts.ts";
 import { stackKey, uniqueKey } from "./quotes.ts";
 import { judge, type Verdict } from "./wanted.ts";
@@ -28,17 +28,17 @@ export type Report = {
 
 export const REASONS: Reason[] = ["coin", "source-down", "unreadable", "unidentified", "other-base", "not-listed", "no-details", "no-rules", "magic"];
 
-export type Rare = { name: string; base: string; copies: number; verdict: Verdict };
+export type Reviewed = { rare: Rare; copies: number; verdict: Verdict };
 const LEVELS = ["high", "look", "cheap"];
 
-/** Los raros no tienen precio, así que se revisan aunque no haya red. De más a menos prometedor. */
-export function reviewRares(session: Session): Rare[] {
-  const rares = new Map<string, Rare>();
+/** Tus raros, sin los anuncios. No depende de los precios. De más a menos prometedor. */
+export function reviewRares(session: Session): Reviewed[] {
+  const rares = new Map<string, Reviewed>();
   for (const r of session) {
-    const verdict = r.kind === "rare" ? judge(r.itemClass, r.mods) : null;
+    const verdict = r.kind === "rare" && !r.ask ? judge(r.itemClass, r.mods) : null;
     if (r.kind !== "rare" || !verdict) continue;
     const key = JSON.stringify(r);
-    rares.set(key, { name: r.name, base: r.base, copies: (rares.get(key)?.copies ?? 0) + 1, verdict });
+    rares.set(key, { rare: r, copies: (rares.get(key)?.copies ?? 0) + 1, verdict });
   }
   return [...rares.values()].sort((a, b) => LEVELS.indexOf(a.verdict.level) - LEVELS.indexOf(b.verdict.level));
 }
@@ -59,7 +59,7 @@ export function valueSession(session: Session, book: PriceBook): Report {
       continue;
     }
     if (r.kind === "rare") {
-      if (!judge(r.itemClass, r.mods)) setAside("no-rules", `${r.name} (${r.base})`);
+      if (!r.ask && !judge(r.itemClass, r.mods)) setAside("no-rules", `${r.name} (${r.base})`);
       continue;
     }
     const key = r.kind === "unique" ? uniqueKey(r.name, r.base) : stackKey(r.name);

@@ -2,6 +2,7 @@
 import { STACK_TYPES, UNIQUE_TYPES, type PriceBook, type SourceType } from "./book.ts";
 import type { Problem } from "./cached.ts";
 import type { Doubt } from "./doubts.ts";
+import { USE, type Estimate } from "./compare.ts";
 import type { Mod, Reading } from "./item.ts";
 import type { Money, Reason } from "./session.ts";
 import type { Level, Verdict } from "./wanted.ts";
@@ -44,6 +45,21 @@ export function verdictText(v: Verdict): string {
     case "cheap": return "Pocos modificadores buenos que le sirvan a un mismo comprador";
   }
 }
+
+/** Rango de precio pedido, en la moneda que mejor se lea. */
+export function rangeText(low: Money, high: Money): string {
+  const [a, b] = [money(low), money(high)];
+  return a === b ? `unos ${a}` : `${a} a ${b}`;
+}
+export function estimateText(e: Estimate): string {
+  if (e.state === "need-more") {
+    const left = e.need - e.have;
+    return `Para darte un precio, copia con Ctrl+Alt+C ${left} ${left === 1 ? "anuncio parecido" : "anuncios parecidos"} del mercado`;
+  }
+  return `Piden eso por ${e.matches.length} parecidos${e.capped ? ". Uno igual o mejor marca el tope" : ""}${e.matches.length < USE ? `. Con ${USE} anuncios acierta más` : ""}`;
+}
+export const matchText = (name: string, price: Money, similarity: number) => `${name}: ${money(price)}, ${num(similarity * 100, 0)} % parecido`;
+export const listingText = (price: Money | null, saved: number) => (price ? `Anuncio guardado para comparar. Llevas ${saved} de este tipo` : "Anuncio en una moneda que no sé convertir, o sin precios cargados: no cuenta por ahora");
 
 export const modText = (m: Mod) => (m.tier === null ? m.text : `${m.text} (nivel ${m.tier})`);
 export const modsText = (mods: Mod[]) => mods.map(modText).join("; ");

@@ -1,0 +1,17 @@
+Item Class: Boots
+Rarity: Rare
+Blood Spur
+Base Inventada
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Fecund" (Tier: 1) — Life }
++130(150-174) to maximum Life
+{ Suffix Modifier "of Speed" (Tier: 1) — Speed }
+35% increased Movement Speed
+{ Suffix Modifier "of the Volcano" (Tier: 3) — Elemental, Fire, Resistance }
++32(31-35)% to Fire Resistance
+{ Suffix Modifier "of Steel Skin" (Tier: 6) }
++94(73-97) to Stun Threshold
+--------
+Note: ~b/o 2 divine

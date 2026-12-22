@@ -2,9 +2,10 @@
 import { loadBook, type PriceBook } from "../core/book.ts";
 import type { Loaded } from "../core/cached.ts";
 import { loadLeagues, type League } from "../core/leagues.ts";
+import { forget, remember, type Listing } from "../core/compare.ts";
 import type { DownReason } from "../core/messages.ts";
 import { add, EMPTY, type Session } from "../core/session.ts";
-import { leaguesResource, pricesResource, watchClipboard, type ClipboardEvent } from "./platform.ts";
+import { leaguesResource, pricesResource, readMarket, watchClipboard, writeMarket, type ClipboardEvent } from "./platform.ts";
 import { on, render } from "./view.ts";
 
 /** Cada cuánto se revisa la caché al copiar. Solo se descarga lo que ya tenga más de una hora. */
@@ -16,6 +17,7 @@ const state = {
   loadedAt: 0,
   loads: new Map<string, Promise<PriceBook>>(), // cargas en curso, por liga
   league: localStorage.getItem("league"),
+  market: readMarket(localStorage.getItem("league")),
   leagues: null as Loaded<League[]> | null, // null mientras se carga la lista
   clipboardDown: null as DownReason | null, // null = escuchando
 };
@@ -27,6 +29,7 @@ function paint() {
     session: session(),
     canUndo: state.history.length > 1,
     book: state.book,
+    market: state.market,
     loading: state.leagues === null || state.loads.has(state.league ?? ""),
     league: state.league,
     leagues: state.leagues,
@@ -64,7 +67,10 @@ async function loadLeagueList() {
 }
 
 function chooseLeague(id: string) {
+  // Lo copiado antes de conocer la liga pertenece a la primera que se elige.
+  state.market = state.league === null ? state.market : readMarket(id);
   state.league = id;
+  writeMarket(id, state.market);
   localStorage.setItem("league", id);
   state.book = null;
   void loadPrices();
@@ -81,6 +87,11 @@ function change(next: Session) {
   paint();
 }
 
+function setMarket(market: Listing[]) {
+  state.market = market;
+  writeMarket(state.league, market);
+}
+
 function onClipboard(event: ClipboardEvent) {
   if (event.kind === "down") {
     state.clipboardDown = event.reason;
@@ -88,7 +99,10 @@ function onClipboard(event: ClipboardEvent) {
     return;
   }
   const before = session();
-  change(add(before, event.text));
+  const next = add(before, event.text);
+  const last = next.at(-1);
+  if (next !== before && last?.kind === "rare" && last.ask) setMarket(remember(state.market, last, Date.now()));
+  change(next);
   if (session() !== before && Date.now() - state.loadedAt >= RECHECK) reload();
 }
 
@@ -100,7 +114,12 @@ function listen() {
 
 on({
   undo() {
-    if (state.history.length > 1) state.history.pop();
+    if (state.history.length > 1) {
+      const undone = state.history.pop()!;
+      const last = undone.at(-1);
+      // Deshacer «Empezar de cero» no copia ni quita ningún anuncio.
+      if (undone.length > session().length && last?.kind === "rare" && last.ask) setMarket(forget(state.market, last));
+    }
     paint();
   },
   startOver: () => change(EMPTY),

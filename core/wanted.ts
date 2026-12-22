@@ -104,6 +104,13 @@ const RULES: Record<string, Rules> = {
 };
 export const rules: Readonly<Record<string, Rules>> = RULES;
 
+/** Cuánto importa un modificador en ese tipo de objeto, sea quien sea el comprador. */
+export function roleOf(itemClass: string, stat: string): "core" | "extra" | "none" {
+  const buyers = Object.hasOwn(RULES, itemClass) ? RULES[itemClass].buyers : [];
+  if (buyers.some((b) => b.core.includes(stat))) return "core";
+  return buyers.some((b) => b.extra.includes(stat)) ? "extra" : "none";
+}
+
 /** Niveles 1 y 2 = 2 puntos; 3 y 4 = 1; el resto no atrae a nadie. Los de esencia no traen nivel: 1. */
 const strength = (mod: Mod) => (mod.tier === null ? 1 : mod.tier <= 2 ? 2 : mod.tier <= 4 ? 1 : 0);
 const gives = (mod: Mod, stats: string[]) => mod.stats.some((s) => stats.includes(s));

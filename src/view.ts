@@ -1,14 +1,16 @@
 // Estado -> DOM. Todo texto entra con textContent: los nombres vienen del portapapeles y de la red.
 import type { PriceBook } from "../core/book.ts";
+import { askInDiv, estimate, type Listing } from "../core/compare.ts";
 import type { Loaded } from "../core/cached.ts";
 import type { League } from "../core/leagues.ts";
 import * as say from "../core/messages.ts";
-import { REASONS, reviewRares, valueSession, type Line, type Rare, type Reason, type Report, type Session, type Unpriced } from "../core/session.ts";
+import { REASONS, reviewRares, valueSession, type Line, type Money, type Reason, type Report, type Reviewed, type Session, type Unpriced } from "../core/session.ts";
 
 export type Screen = {
   session: Session;
   canUndo: boolean;
   book: PriceBook | null;
+  market: Listing[];
   loading: boolean;
   league: string | null;
   leagues: Loaded<League[]> | null;
@@ -48,7 +50,7 @@ export function render(screen: Screen) {
   $("lines").replaceChildren(...(report?.lines ?? []).map((line) => lineItem(line, book?.exPerDiv ?? 0)));
   const rares = reviewRares(session);
   $("rares").hidden = !rares.length;
-  $("rare-lines").replaceChildren(...rares.map(rareItem));
+  $("rare-lines").replaceChildren(...rares.map((r) => rareItem(r, screen)));
   for (const [reason, group] of groups) fillGroup(group, report?.unpriced.find((g) => g.reason === reason));
   undoButton.disabled = !screen.canUndo;
   startOverButton.disabled = !session.length;
@@ -65,17 +67,21 @@ function renderTotal({ session, book, loading }: Screen, report: Report | null) 
 
 let shown = 0;
 
-function renderLast({ session, book, loading }: Screen) {
+const inBoth = (div: number, book: PriceBook | null): Money => ({ div, ex: div * (book?.exPerDiv ?? 0) });
+
+function renderLast({ session, book, loading, market }: Screen) {
   const last = session.at(-1);
   const report = last && book && valueSession([last], book);
   const line = report?.lines[0];
   const group = report?.unpriced[0];
   const verdict = last && reviewRares([last])[0]?.verdict;
+  const listing = last?.kind === "rare" && last.ask ? last : null;
+  const asked = listing && askInDiv(listing, book);
   // El número cambia aunque se copie dos veces lo mismo: así se ve que la segunda también entró.
   setText("last-count", last ? `Última lectura, n.º ${session.length}` : "Última lectura");
   setText("last-name", last ? say.readingText(last) : "Todavía ninguna");
-  setText("last-value", !last ? "" : verdict ? say.levelText[verdict.level] : line ? say.money(line.value) : group || !loading ? "sin precio" : "cargando…");
-  setText("last-note", verdict ? say.verdictText(verdict) : group ? say.reasonText[group.reason] : (line?.doubts ?? []).map((d) => say.doubtText(d, book?.exPerDiv ?? 0)).join(". "));
+  setText("last-value", !last ? "" : listing ? (asked ? `piden ${say.money(inBoth(asked, book))}` : "sin precio") : verdict ? say.levelText[verdict.level] : line ? say.money(line.value) : group || !loading ? "sin precio" : "cargando…");
+  setText("last-note", listing ? say.listingText(asked ? inBoth(asked, book) : null, market.filter((l) => l.itemClass === listing.itemClass).length) : verdict ? say.verdictText(verdict) : group ? say.reasonText[group.reason] : (line?.doubts ?? []).map((d) => say.doubtText(d, book?.exPerDiv ?? 0)).join(". "));
   $("last-note").classList.toggle("warn", Boolean(line));
   if (session.length > shown && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     $("last").animate([{ backgroundColor: "#3a3d47" }, {}], 700);
@@ -119,20 +125,29 @@ function lineItem(line: Line, exPerDiv: number): HTMLElement {
   return item;
 }
 
-function rareItem({ name, base, copies, verdict }: Rare): HTMLElement {
+function rareItem({ rare, copies, verdict }: Reviewed, { market, book }: Screen): HTMLElement {
   const item = el("li");
   const row = el("p", "row");
-  row.append(itemName(say.withBase(name, base)), " ", el("span", `value ${verdict.level}`, say.levelText[verdict.level]));
+  const price = estimate(rare, market, book);
+  const money = (div: number) => inBoth(div, book);
+  const value = price.state === "ready" ? el("span", "value", say.rangeText(money(price.low), money(price.high))) : el("span", `value ${verdict.level}`, say.levelText[verdict.level]);
+  row.append(itemName(say.withBase(rare.name, rare.base)), " ", value);
   item.append(row, el("p", "quiet", [say.verdictText(verdict), say.copiesText(copies)].filter(Boolean).join(". ")));
-  if (verdict.level !== "cheap") {
-    item.append(el("p", "ask", "Marca solo esto en el buscador:"));
-    const search = el("ul", "search");
-    search.append(...verdict.search.map((m) => el("li", "", say.modText(m))));
-    item.append(search);
+  if (price.state === "ready") {
+    item.append(el("p", "ask", say.estimateText(price)), list(price.matches.slice(0, 3).map((m) => say.matchText(m.listing.name, money(m.div), m.similarity))));
+  } else {
+    if (verdict.search.length) item.append(el("p", "ask", "Marca solo esto en el buscador:"), list(verdict.search.map(say.modText)));
     if (verdict.also.length) item.append(el("p", "quiet", `También ayuda: ${say.modsText(verdict.also)}`));
     if (verdict.rest.length) item.append(el("p", "quiet", `No suma: ${say.modsText(verdict.rest)}`));
+    item.append(el("p", "ask", say.estimateText(price)));
   }
   return item;
+}
+
+function list(texts: string[]): HTMLElement {
+  const root = el("ul", "search");
+  root.append(...texts.map((text) => el("li", "", text)));
+  return root;
 }
 
 // Un <details> fijo por motivo: al repintar solo cambia su contenido, así que sigue abierto si lo estaba.

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadBook, type SourceType } from "./book.ts";
 import type { Resource } from "./cached.ts";
+import { estimate, forget, remember, type Listing } from "./compare.ts";
 import { loadLeagues } from "./leagues.ts";
 import { add, EMPTY, reviewRares, valueSession } from "./session.ts";
 
@@ -184,4 +185,49 @@ test("raros: sin detalle, sin identificar o sin reglas se dice por qué, y sin p
   assert.equal(reason("Item Class: Rings\nRarity: Rare\nIron Ring\n--------\nUnidentified"), "unidentified");
   assert.equal(reason(rare("Waystones", LIFE)), "no-rules");
   assert.deepEqual(valueSession(session(rare("Belts", LIFE)), book).unpriced, []);
+});
+
+// Un cinturón con esa vida y, si es un anuncio, su precio.
+const belt = (life: number, note = "", name = `Cinto ${life}`) => {
+  const raw = rare("Belts", `{ Prefix Modifier "x" (Tier: 3) }\n+${life}(1-200) to maximum Life`, FIRE(3)).replace("Doom Song", name);
+  const r = session(note ? `${raw}\n--------\nNote: ${note}` : raw)[0];
+  assert.ok(r.kind === "rare");
+  return r;
+};
+const market = (...listings: ReturnType<typeof belt>[]) => listings.reduce<Listing[]>((m, l) => remember(m, l, 0), []);
+
+test("comparar: el precio sale de los anuncios más parecidos, en cualquier moneda", async () => {
+  const book = await world().load();
+  const listings = market(belt(100, "~b/o 2 divine"), belt(98, "~price 200 exalted"), belt(96, "~b/o 2 divine"), belt(95, "~b/o 2 divine"), belt(94, "~b/o 2 divine"), belt(5, "~b/o 90 divine"));
+  const e = estimate(belt(101), listings, book);
+  assert.ok(e.state === "ready");
+  assert.ok(e.low >= 1.9 && e.high < 3, `${e.low} a ${e.high}`);
+  assert.equal(e.matches[0].listing.name, "Cinto 100");
+});
+
+test("comparar: uno mejor y más barato marca el tope", async () => {
+  const e = estimate(belt(100), market(belt(150, "~b/o 1 divine"), belt(99, "~b/o 9 divine"), belt(98, "~b/o 9 divine"), belt(97, "~b/o 9 divine"), belt(96, "~b/o 9 divine")), await world().load());
+  assert.ok(e.state === "ready" && e.capped);
+  assert.equal(e.high, 1);
+});
+
+test("comparar: con pocos, de otro tipo o en otra moneda no hay precio", async () => {
+  const book = await world().load();
+  const few = market(belt(100, "~b/o 1 divine"), belt(99, "~b/o 1 divine"), belt(98, "~b/o 5 mirror"), belt(97, "~b/o 1/2 divine"));
+  assert.deepEqual(estimate(belt(100), few, book), { state: "need-more", have: 2, need: 5 });
+  assert.equal(estimate({ ...belt(100), itemClass: "Rings" }, few, book).state, "need-more");
+});
+
+test("anuncios: repetir actualiza el precio, caducan en una semana y no son objetos tuyos", async () => {
+  const twice = market(belt(100, "~b/o 5 divine"), belt(100, "~b/o 3 divine"));
+  assert.deepEqual(twice.map((l) => l.ask?.amount), [3]);
+  assert.deepEqual(forget(twice, belt(100)), []);
+  assert.equal(remember(twice, belt(90, "~b/o 1 divine"), 8 * 24 * HOUR).length, 1);
+  assert.deepEqual(reviewRares([belt(100, "~b/o 5 divine")]), []);
+});
+
+test("armas y armaduras se comparan por su total, con la base incluida", () => {
+  const raw = "Item Class: Bows\nRarity: Rare\nA\nB\n--------\nPhysical Damage: 76-124 (augmented)\nElemental Damage: 27-33 (fire), 5-15 (cold)\nAttacks per Second: 1.50\n--------\n" + LIFE;
+  const [bow] = session(raw);
+  assert.deepEqual(bow.kind === "rare" && bow.totals, { physicalDps: 150, elementalDps: 60 });
 });
