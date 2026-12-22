@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "La ventana solo puede usar los cuatro comandos de la app.",
+  "windows": ["main"],
+  "permissions": ["allow-watch-clipboard", "allow-fetch-json", "allow-read-cache", "allow-write-cache"]
+}
