@@ -1,4 +1,4 @@
-// Uso: node demo.ts [carpeta con respuestas de poe.ninja]. Sin red. Por defecto, la caché del prototipo.
+// Uso: npm run demo [-- carpeta con respuestas de poe.ninja]. Sin red. Por defecto, la caché del prototipo.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadBook, type Ports } from "./book.ts";

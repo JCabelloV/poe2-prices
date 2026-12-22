@@ -1,4 +1,4 @@
-// node --test core.test.ts   (datos mínimos inventados; los reales están en demo.ts)
+// npm test   (datos mínimos inventados; los reales están en demo.ts)
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadBook, type Ports } from "./book.ts";
