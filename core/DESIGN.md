@@ -26,7 +26,9 @@ La clave de un único es nombre **y** base: The Sentry vale 0,81 ex o 228 ex seg
 | `item.ts` | formato del texto del juego | precios |
 | `quotes.ts` | JSON de poe.ninja y su validación | caché, sesión, dudas |
 | `doubts.ts` | umbrales de duda | JSON, textos |
-| `book.ts` | caché de 1 h, fallos, categorías | disco y red reales (`Ports`) |
+| `cached.ts` | caché de 1 h y qué usar cuando algo falla | qué guarda, disco y red reales (`Resource`) |
+| `book.ts` | las 22 categorías | caché, disco y red reales (`Ports`) |
+| `leagues.ts` | lista de ligas de poe.ninja | cuál está elegida |
 | `session.ts` | sumar, agrupar, deshacer | textos para el jugador |
 | `messages.ts` | todo el español que se muestra | reglas |
 
@@ -34,6 +36,7 @@ La clave de un único es nombre **y** base: The Sentry vale 0,81 ex o 228 ex seg
 
 ```ts
 loadBook(ports: Ports): Promise<PriceBook>            // nunca rechaza
+loadLeagues(resource): Promise<Loaded<League[]>>      // nunca rechaza
 add(session, raw): Session                            // la misma sesión si no es un objeto
 undo(session): Session      EMPTY: Session            // deshacer / empezar de cero
 valueSession(session, book): Report

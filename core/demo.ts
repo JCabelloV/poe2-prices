@@ -1,18 +1,19 @@
 // Uso: npm run demo [-- carpeta con respuestas de poe.ninja]. Sin red. Por defecto, la caché del prototipo.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { loadBook, type Ports } from "./book.ts";
+import { loadBook, type SourceType } from "./book.ts";
+import type { Resource } from "./cached.ts";
 import { both, doubtText, money, reasonText, sourceNotices } from "./messages.ts";
 import { add, EMPTY, valueSession } from "./session.ts";
 
 const dir = process.argv[2] ?? join(import.meta.dirname, "../prototype/.cache");
 const read = async (type: string) => JSON.parse(await readFile(join(dir, `${encodeURIComponent(`Conquerors of Wraeclast-${type}`)}.json`), "utf8"));
 const now = (await read("Currency")).at + 600_000;
-const ports = (at: number): Ports => ({ now: () => at, download: () => Promise.reject(new Error("sin red")), readCache: read, writeCache: async () => {} });
+const offline = (at: number) => (type: SourceType): Resource => ({ now: () => at, download: () => Promise.reject(new Error("sin red")), readCache: () => read(type), writeCache: async () => {} });
 const captures: { origin: string; raw: string }[] = JSON.parse(await readFile(join(import.meta.dirname, "captures.json"), "utf8"));
 
 async function show(title: string, raws: string[], at = now) {
-  const book = await loadBook(ports(at));
+  const book = await loadBook(offline(at));
   const report = valueSession(raws.reduce(add, EMPTY), book);
   console.log(`\n=== ${title} ===`);
   for (const n of sourceNotices(book, at)) console.log(`! ${n}`);

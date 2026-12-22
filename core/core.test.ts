@@ -1,8 +1,10 @@
 // npm test   (datos mínimos inventados; los reales están en demo.ts)
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loadBook, type Ports } from "./book.ts";
-import { add, EMPTY, undo, valueSession } from "./session.ts";
+import { loadBook, type SourceType } from "./book.ts";
+import type { Resource } from "./cached.ts";
+import { loadLeagues } from "./leagues.ts";
+import { add, EMPTY, valueSession } from "./session.ts";
 
 const HOUR = 3_600_000;
 const core = { primary: "divine", rates: { exalted: 100 } };
@@ -19,24 +21,24 @@ const good = (type: string): unknown => type.startsWith("Unique")
 
 function world(download: (type: string) => unknown = good) {
   const w = { now: 0, calls: 0, download, cache: new Map<string, unknown>() };
-  const ports: Ports = {
+  const resourceOf = (type: SourceType): Resource => ({
     now: () => w.now,
-    download: async (type) => (w.calls++, w.download(type)),
-    readCache: async (type) => w.cache.get(type) ?? null,
-    writeCache: async (type, snapshot) => void w.cache.set(type, snapshot),
-  };
-  return Object.assign(w, { load: () => loadBook(ports) });
+    download: async () => (w.calls++, w.download(type)),
+    readCache: async () => w.cache.get(type) ?? null,
+    writeCache: async (snapshot) => void w.cache.set(type, snapshot),
+  });
+  return Object.assign(w, { load: () => loadBook(resourceOf) });
 }
 const unique = (name: string, base = "Bow") => `Item Class: Bows\nRarity: Unique\n${name}\n${base}\n--------\nItem Level: 80`;
 const orbs = (size: string) => `Item Class: Stackable Currency\r\nRarity: Currency\r\nExalted Orb\r\n--------\r\nStack Size: ${size}\r\n`;
 const session = (...raws: string[]) => raws.reduce(add, EMPTY);
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
 
-test("suma copias repetidas y deshace la última", async () => {
+test("suma copias repetidas, y la sesión anterior sigue valiendo lo mismo", async () => {
   const book = await world().load();
-  const s = session(orbs("9/20"), orbs("9/20"), unique("Foo"));
-  near(valueSession(s, book).total.div, 2.18);
-  near(valueSession(undo(s), book).total.ex, 18);
+  const before = session(orbs("9/20"), orbs("9/20"));
+  near(valueSession(add(before, unique("Foo")), book).total.div, 2.18);
+  near(valueSession(before, book).total.ex, 18);
 });
 
 test("lo que no es un objeto no deja rastro, y otro idioma no guarda texto", () => {
@@ -114,4 +116,17 @@ test("sin red ni caché no se afirma que el objeto no tenga precio", async () =>
   const [group] = valueSession(session(orbs("9/20")), book).unpriced;
   assert.equal(group.reason, "source-down");
   assert.equal(group.items[0].qty, 9);
+});
+
+test("ligas: misma tolerancia a fallos que los precios", async () => {
+  let cache: unknown = null;
+  let now = 0;
+  const load = (download: () => Promise<unknown>) => loadLeagues({ now: () => now, download, readCache: async () => cache, writeCache: async (s) => void (cache = s) });
+  assert.deepEqual(await load(async () => ({ error: "x" })), { state: "missing", problem: "invalid" });
+  const first = await load(async () => [{ id: "Nueva", name: "Nueva" }, null, { id: 3 }, { id: "Standard", name: "Estándar" }]);
+  assert.deepEqual(first, { state: "fresh", value: [{ id: "Nueva", name: "Nueva" }, { id: "Standard", name: "Estándar" }] });
+  now = 2 * HOUR;
+  const later = await load(() => Promise.reject(new Error("sin red")));
+  assert.equal(later.state, "old");
+  assert.deepEqual(later.state === "old" && later.value.map((l) => l.id), ["Nueva", "Standard"]);
 });

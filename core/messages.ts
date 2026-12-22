@@ -1,5 +1,6 @@
 // Todo el texto que lee el jugador.
-import { STACK_TYPES, UNIQUE_TYPES, type PriceBook, type Problem, type SourceType } from "./book.ts";
+import { STACK_TYPES, UNIQUE_TYPES, type PriceBook, type SourceType } from "./book.ts";
+import type { Problem } from "./cached.ts";
 import type { Doubt } from "./doubts.ts";
 import type { Money, Reason } from "./session.ts";
 
