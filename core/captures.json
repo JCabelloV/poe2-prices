@@ -1,0 +1,146 @@
+[
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Helmets\nRarity: Unique\nCrown of the Pale King\nCultist Crown\n--------\nItem Level: 80\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Gloves\nRarity: Unique\nCandlemaker\nSombre Gloves\n--------\nItem Level: 80\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Boots\nRarity: Unique\nWake of Destruction\nSecured Leggings\n--------\nItem Level: 80\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Belts\nRarity: Unique\nMidnight Braid\nLinen Belt\n--------\nItem Level: 80\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Two Hand Swords\nRarity: Unique\nGreentusk\nSanctuary Sword\n--------\nItem Level: 80\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Sceptres\nRarity: Unique\nThe Dark Defiler\nRattling Sceptre\n--------\nItem Level: 80\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Gloves\nRarity: Unique\nGrip of Winter\nFirm Bracers\n--------\nItem Level: 80\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Foci\nRarity: Unique\nThe Eternal Spark\nCrystal Focus\n--------\nItem Level: 80\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Gloves\nRarity: Unique\nDoedre's Tenure\nStitched Gloves\n--------\nItem Level: 80\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Rings\nRarity: Unique\nVigilant View\nEmerald Ring\n--------\nItem Level: 80\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Rings\nRarity: Unique\nBlackheart\nIron Ring\n--------\nItem Level: 80\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Spears\nRarity: Unique\nChainsting\nHunting Spear\n--------\nItem Level: 80\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Quarterstaves\nRarity: Unique\nThe Sentry\nGothic Quarterstaff\n--------\nItem Level: 80\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Stackable Currency\r\nRarity: Currency\r\nRegal Orb\r\n--------\r\nStack Size: 1/20\r\n--------\r\nRight click this item then left click an item to apply it.\r\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Stackable Currency\r\nRarity: Currency\r\nExalted Orb\r\n--------\r\nStack Size: 9/20\r\n--------\r\nRight click this item then left click an item to apply it.\r\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Life Flasks\nRarity: Magic\nAbundant Ultimate Life Flask of the Apprentice\n--------\nItem Level: 75\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Charms\nRarity: Magic\nSoaked Stone Charm\n--------\nItem Level: 75\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Charms\nRarity: Normal\nSilver Charm\n--------\nItem Level: 75\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Charms\nRarity: Magic\nTidebound Thawing Charm of the Apprentice\n--------\nItem Level: 75\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Mana Flasks\nRarity: Magic\nTranscendent Mana Flask of the Surgeon\n--------\nItem Level: 75\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Rings\nRarity: Rare\nDamnation Tread\nIron Ring\n--------\nItem Level: 75\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Rings\nRarity: Rare\nLoath Bind\nIron Ring\n--------\nItem Level: 75\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Rings\nRarity: Rare\nGhoul Hand\nIron Ring\n--------\nItem Level: 75\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Rings\nRarity: Rare\nSorrow Ward\nIron Ring\n--------\nItem Level: 75\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Rings\nRarity: Rare\nBrood Gyre\nIron Ring\n--------\nItem Level: 75\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Rings\nRarity: Rare\nTorment Halo\nIron Ring\n--------\nItem Level: 75\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Rings\nRarity: Rare\nHate Heart\nIron Ring\n--------\nItem Level: 75\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Rings\nRarity: Rare\nDire Gyre\nIron Ring\n--------\nItem Level: 75\n"
+ },
+ {
+  "origin": "sesion-real",
+  "raw": "Item Class: Rings\nRarity: Rare\nTorment Skewer\nIron Ring\n--------\nItem Level: 75\n"
+ },
+ {
+  "origin": "caso-extra",
+  "raw": "Item Class: Quarterstaves\nRarity: Unique\nThe Sentry\nRunemastered Gothic Quarterstaff\n--------\nItem Level: 80\n"
+ },
+ {
+  "origin": "caso-extra",
+  "raw": "Item Class: Foci\nRarity: Unique\nThe Eternal Spark\nRunemastered Crystal Focus\n--------\nItem Level: 80\n"
+ },
+ {
+  "origin": "caso-extra",
+  "raw": "Item Class: Belts\nRarity: Unique\nHeavy Belt\n--------\nUnidentified\n"
+ },
+ {
+  "origin": "caso-extra",
+  "raw": "Item Class: Stackable Currency\r\nRarity: Currency\r\nExalted Orb\r\n--------\r\nStack Size: 1,234/20\r\n--------\r\nRight click this item then left click an item to apply it.\r\n"
+ },
+ {
+  "origin": "caso-extra",
+  "raw": "Item Class: Stackable Currency\r\nRarity: Currency\r\nExalted Orb\r\n--------\r\nStack Size: 9/20\r\n--------\r\nRight click this item then left click an item to apply it.\r\n"
+ },
+ {
+  "origin": "caso-extra",
+  "raw": "texto privado cualquiera"
+ },
+ {
+  "origin": "caso-extra",
+  "raw": "Clase de objeto: Cinturones\nRareza: Único\nX\n--------\nY\n--------\nZ"
+ }
+]

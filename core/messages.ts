@@ -1,0 +1,59 @@
+// Todo el texto que lee el jugador.
+import { STACK_TYPES, UNIQUE_TYPES, type PriceBook, type Problem, type SourceType } from "./book.ts";
+import type { Doubt } from "./doubts.ts";
+import type { Money, Reason } from "./session.ts";
+
+const num = (n: number, digits: number) => n.toLocaleString("es-ES", { maximumFractionDigits: digits });
+
+export const money = (m: Money) => (m.div >= 1 ? `${num(m.div, 2)} div` : `${num(m.ex, m.ex < 10 ? 2 : 0)} ex`);
+export const both = (m: Money) => `${num(m.div, 3)} div = ${num(m.ex, 1)} ex`;
+
+export function doubtText(d: Doubt, exPerDiv: number): string {
+  switch (d.kind) {
+    case "few-ads": return `solo ${d.ads} en venta: el precio lo marcan muy pocos vendedores`;
+    case "few-trades": return `casi nadie lo comercia (${d.units < 1 ? "menos de 1 unidad" : `unas ${num(d.units, 0)} unidades`})`;
+    case "more-than-market": return `tienes más de lo que se comercia (unas ${num(d.units, 0)} unidades): te costará venderlo todo a este precio`;
+    case "spike": return `su mínimo de la semana fueron unos ${money({ div: d.weekLowDiv, ex: d.weekLowDiv * exPerDiv })}: puede volver a bajar`;
+  }
+}
+
+export const reasonText: Record<Reason, string> = {
+  "source-down": "Precios sin cargar: reintenta más tarde",
+  unreadable: "No se pueden leer. Si el juego no está en inglés, cámbialo y vuelve a copiarlos",
+  unidentified: "Únicos sin identificar: identifícalos y vuelve a copiarlos",
+  "other-base": "Únicos con precio en otras bases, pero no en la tuya",
+  "not-listed": "poe.ninja no tiene su precio",
+  "rare-magic": "Raros y mágicos: esta app no los valora",
+};
+
+const problemText: Record<Problem, string> = {
+  network: "poe.ninja no responde",
+  empty: "poe.ninja ha devuelto una lista vacía",
+  invalid: "poe.ninja ha cambiado su formato",
+};
+
+const typeText: Record<SourceType, string> = {
+  Currency: "monedas", Fragments: "fragmentos", Abyss: "Abismo", UncutGems: "gemas sin tallar", LineageSupportGems: "gemas de linaje",
+  Essences: "esencias", SoulCores: "núcleos de alma", Idols: "ídolos", Runes: "runas", Ritual: "Ritual", Expedition: "Expedición",
+  Delirium: "Delirio", Breach: "Brecha", Verisium: "Verisium", UniqueWeapons: "armas únicas", UniqueArmours: "armaduras únicas",
+  UniqueAccessories: "accesorios únicos", UniqueFlasks: "frascos únicos", UniqueCharms: "amuletos de cinturón únicos",
+  UniqueJewels: "joyas únicas", UniqueSanctumRelics: "reliquias únicas", UniqueTablets: "tablillas únicas",
+};
+
+/** Un aviso por estado y causa, no uno por categoría ni por objeto. */
+export function sourceNotices(book: PriceBook, now: number): string[] {
+  const all = STACK_TYPES.length + UNIQUE_TYPES.length;
+  const groups = Map.groupBy(book.sources.filter((s) => s.state !== "fresh"), (s) => `${s.state}/${s.problem}`);
+  return [...groups.values()].map((g) => {
+    const where = g.length === all ? "todas las categorías" : g.map((s) => typeText[s.type]).join(", ");
+    const oldest = Math.min(...g.map((s) => (s.state === "old" ? s.at : Infinity)));
+    const effect = oldest < Infinity ? `uso precios de hace ${ageText(now - oldest)}` : "sin precios";
+    return `${problemText[g[0].problem]}: ${effect} en ${where}`;
+  });
+}
+
+function ageText(ms: number): string {
+  const minutes = Math.max(0, Math.round(ms / 60_000));
+  if (minutes < 120) return `${minutes} min`;
+  return minutes < 2880 ? `${Math.round(minutes / 60)} h` : `${Math.round(minutes / 1440)} días`;
+}

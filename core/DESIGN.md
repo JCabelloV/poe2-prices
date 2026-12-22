@@ -1,0 +1,138 @@
+# Núcleo de precios: diseño
+
+Idea central: **la sesión guarda lo que se leyó, no lo que valía**. El precio, los avisos, los grupos y el total se calculan cada vez con `valueSession(sesión, precios)`. Si los precios se refrescan o vuelve la red, todo se revalora solo. Deshacer es quitar la última lectura.
+
+```
+texto ──parseItem──> Reading ──add──> Session ─┐
+                                               ├─ valueSession ──> Report ──messages──> pantalla
+poe.ninja / caché ──loadBook──> PriceBook ─────┘
+```
+
+## Forma de los datos
+
+- `Reading`: `stack` (nombre, cantidad), `unique` (nombre, base) o `unpriceable` (motivo, etiqueta). La etiqueta es `null` si no supimos leer el texto.
+- `Session`: `readonly Reading[]`. Vacía es `EMPTY`.
+- `Quote`: hechos del mercado, es decir, precio en divine, actividad (anuncios o unidades) y mínimo de la semana.
+- `Doubt`: `few-ads`, `few-trades`, `more-than-market` o `spike`, cada una con el número que la explica. Se decide al valorar, porque una de ellas depende de cuántas unidades tienes.
+- `PriceBook`: precios, cambio exalted/divine y el estado de cada categoría (`fresh`, `old` con hora y causa, `missing` con causa).
+- `Report`: `lines` (de más a menos valor), `unpriced` (grupos), `total` y `doubtful`, la parte del total que es dudosa.
+
+La clave de un único es nombre **y** base: The Sentry vale 0,81 ex o 228 ex según la base. No hay búsqueda aproximada. Si falta la base exacta, el objeto queda sin precio.
+
+## Módulos y límites
+
+| Archivo | Sabe de | No sabe de |
+|---|---|---|
+| `item.ts` | formato del texto del juego | precios |
+| `quotes.ts` | JSON de poe.ninja y su validación | caché, sesión, dudas |
+| `doubts.ts` | umbrales de duda | JSON, textos |
+| `book.ts` | caché de 1 h, fallos, categorías | disco y red reales (`Ports`) |
+| `session.ts` | sumar, agrupar, deshacer | textos para el jugador |
+| `messages.ts` | todo el español que se muestra | reglas |
+
+## API pública
+
+```ts
+loadBook(ports: Ports): Promise<PriceBook>            // nunca rechaza
+add(session, raw): Session                            // la misma sesión si no es un objeto
+undo(session): Session      EMPTY: Session            // deshacer / empezar de cero
+valueSession(session, book): Report
+doubtText(d, exPerDiv)  reasonText[r]  sourceNotices(book, now) // textos
+```
+
+`Ports` son cuatro funciones: `now`, `download`, `readCache`, `writeCache`. Un `Ports` pertenece a una liga, y quien lo crea la incluye en la URL y en la clave de caché.
+
+## Fiabilidad
+
+Pregunta útil para el jugador: ¿es probable que este precio sea muy distinto mañana? La medí con los fixtures: qué parte de los objetos cambió más de ×1,5 (arriba o abajo) entre el penúltimo y el último punto de su serie.
+
+| Duda | Regla | Con duda | Sin duda | Marca |
+|---|---|---|---|---|
+| Pocos anuncios (únicos) | `listingCount < 20` | 58 % | 27 % | 145 de 779 |
+| Poco comercio (apilables) | `volumePrimaryValue / primaryValue < 10` unidades | 34 % | 14 % | 101 de 666 |
+| Subida brusca (ambos) | último ≥ 3 × mínimo de la semana | 57 % únicos, 35 % apilables | 25 % y 14 % | 64 y 43 |
+
+La subida se midió solo entre los que no caen en las otras dos reglas y usando los puntos anteriores al día que se predice.
+
+Hay un cuarto aviso, `more-than-market`: tienes más unidades de las que se comercian. No predice un cambio de precio. Avisa de que te costará venderlo todo a ese precio. poe.ninja no indica el periodo de ese volumen, así que el texto tampoco.
+
+**Por qué esos cortes**
+- 20 anuncios: el salto ocurre en el 54 % de los que tienen entre 10 y 19, y en el 32 % de los que tienen entre 20 y 29. Subir a 50 marcaría el 29 % del catálogo para ganar poco.
+- 10 unidades: se dividen los divine movidos entre el precio porque 1 divine de volumen son 300 exalted o media gema. Con 20 unidades se marcaría el 24 % y la señal no mejora (32 %).
+- ×3: con ×2 se marca el doble de únicos (16 %) y la señal baja al 49 %. Con ×4 sube al 61 %, pero se escapan un tercio de los casos.
+
+**Por qué no salta siempre.** Marca el 23 % del catálogo de únicos, pero ese catálogo incluye 268 variantes Runeforged/Runemastered, casi todas con pocos anuncios (mediana 18). Ponderado por número de anuncios, que se parece más a lo que la gente lleva encima, marca el **2 %**. En la sesión real salta en 1 línea de 15: Candlemaker, que aporta 51 de los 89 ex.
+
+**Reglas descartadas con datos**
+- Cambio semanal absoluto: la mediana ya es 62,7 %. Avisaría de casi todo.
+- Bajadas: el 37 % de los únicos vale 3 veces menos que su máximo semanal. Es lo normal en la liga y anticipa poco (35 % frente a 25 %).
+- Diferencia con otras bases: la variante rara vale 57 veces más en mediana. La diferencia es normal, no una señal de error.
+
+- Compensar la caída del exalted midiendo también en esa moneda (candidato 3). Con la misma medición, sus avisos aciertan el 46 % en únicos, frente al 56 % de esta regla.
+
+**Cómo se muestra.** El motivo va bajo la línea con su número: «solo 15 en venta: el precio lo marcan muy pocos vendedores». El total no excluye lo dudoso; dice cuánto depende de ello.
+
+**Límites.** Es una foto de un solo día de una liga joven, y la muestra de subidas en apilables es de 20 casos. El recuento de anuncios es el de hoy, no el de ayer. Conviene repetir la medida dentro de unas semanas. El precio de un único tampoco distingue buenas y malas tiradas.
+
+## Agrupación
+
+- **Con precio:** una línea por objeto distinto. Las copias se suman y se ve cuántas hubo (`3 copias`), así se detecta una copia por error.
+- **Sin precio:** debajo, un grupo por motivo con su recuento. Primero los que el jugador puede arreglar.
+
+| Motivo | Cuándo |
+|---|---|
+| `source-down` | no se cargó una categoría donde podría estar |
+| `unreadable` | parece un objeto, pero no está en inglés o cambió el formato |
+| `unidentified` | único sin identificar |
+| `other-base` | poe.ninja tiene ese único en otras bases, pero no en la tuya |
+| `not-listed` | se cargó todo y poe.ninja no lo tiene |
+| `rare-magic` | fuera de alcance |
+
+`source-down` y `not-listed` están separados a propósito: decir «no tiene precio» cuando falló la descarga sería mentir. La demo comprueba que líneas y grupos suman todas las lecturas.
+
+**Privacidad.** `parseItem` es el único que ve el texto. Si no es un objeto devuelve `null` y no queda rastro. Otro idioma se detecta por estructura (dos líneas `etiqueta: valor`, nombre y separador). Como ese texto podría ser otra cosa, solo se cuenta, sin guardar ni una palabra.
+
+## Caché y fallos
+
+| Situación | Resultado |
+|---|---|
+| Caché de menos de 1 h | se usa, sin red |
+| Caducada y descarga correcta | se usa y se guarda |
+| Caducada y falla la red, llega vacía o llega rota | precios antiguos y aviso con antigüedad y causa |
+| Sin caché y falla | categoría `missing`: aviso y grupo `source-down` |
+| Caché ilegible o con hora futura | se vuelve a descargar |
+
+- Una lista vacía con HTTP 200 **no pisa la caché buena** y siempre produce aviso.
+- Cada categoría falla por separado. Los avisos se juntan por causa: sin red sale uno, no 22.
+- `parseOverview` nunca lanza, venga lo que venga de la red o del disco. Un histórico roto solo quita el aviso de subida.
+- Una línea suelta sin precio válido se descarta. Si no queda ninguna, la respuesta cuenta como rota.
+- El cambio exalted/divine sale de Currency o, si falta, de la primera categoría cargada. Varía menos de un 1 % entre ellas.
+
+## Encaje en Tauri 2
+
+**TypeScript (en la webview): todo este núcleo.** Son funciones puras sobre un par de miles de datos. No ganan nada en Rust, y separarlo obligaría a duplicar los tipos a ambos lados.
+
+**Rust: solo lo que toca el sistema.**
+- *Portapapeles:* lanza `wl-paste --type text --watch sh -c "cat; printf '\0'"`, corta por `\0` y emite el evento `clipboard`. Antes descarta todo texto sin `--------` o que `CLIPBOARD_STATE` marque como sensible, para que lo privado no llegue ni a la webview. No escribe el texto en ningún registro.
+- *Arranque:* `wl-paste` emite lo que ya había copiado. Rust descarta esa primera lectura.
+- *Si `wl-paste` muere:* emite `clipboard-down`, la interfaz lo dice y ofrece reiniciarlo.
+- *`download`:* un comando con `reqwest`, tiempo límite y error si no es 200. Evita depender de CORS y de permisos de red en la webview.
+- *`readCache` / `writeCache`:* JSON en el directorio de caché de la app, con escritura en temporal y renombrado.
+
+**Interfaz:** guarda `session` y `book`. Vuelve a llamar a `loadBook` al arrancar, al pulsar «reintentar» y al llegar una lectura si pasó 1 h. No usa un temporizador, porque una ventana oculta puede frenarlo.
+
+**Por comprobar en el juego real** (no está en los fixtures):
+- La frase «You cannot use this item» antes del nombre. La admito porque PoE 1 la usa.
+- La línea `Level:` de las gemas sin tallar.
+- Que un Ctrl+C no emita dos eventos. Contarlo dos veces sería indistinguible de copiar dos veces, por eso se muestran las copias.
+
+## Alternativas rechazadas
+
+1. **Guardar el precio en cada lectura**, como el prototipo. Un objeto copiado sin red quedaría sin precio para siempre, y una sesión larga mezclaría precios de horas distintas.
+2. **Núcleo en Rust.** Más seguro en tipos, pero la interfaz necesita los mismos datos y aquí no hay cálculo pesado.
+3. **Nota de confianza de 0 a 100.** Un «62» no explica nada ni se puede justificar con estos datos. Un motivo con su número, sí.
+4. **Excluir lo dudoso del total**, o dar un rango. Excluir esconde valor real. Un rango exige un margen de error que poe.ninja no publica.
+5. **Clase `Session` con eventos.** Una lista inmutable y tres operaciones bastan, y se prueban sin montar nada.
+6. **Deducir la categoría de `Item Class`** para afinar `source-down`. Añade una tabla que se rompe con cada liga, y solo mejora el texto durante un fallo parcial.
+7. **Guardar en caché los precios ya procesados.** Ocupa menos, pero cambiar un umbral obligaría a invalidarla.
+8. **Lista cerrada de cabeceras por idioma.** Solo tengo una muestra en español. La estructura sirve para todos.

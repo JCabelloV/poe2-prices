@@ -1,0 +1,117 @@
+// node --test core.test.ts   (datos mínimos inventados; los reales están en demo.ts)
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { loadBook, type Ports } from "./book.ts";
+import { add, EMPTY, undo, valueSession } from "./session.ts";
+
+const HOUR = 3_600_000;
+const core = { primary: "divine", rates: { exalted: 100 } };
+const flat = { data: [0, 0, 0, 0, 0, 0, 0] };
+const good = (type: string): unknown => type.startsWith("Unique")
+  ? { core, lines: type === "UniqueWeapons" ? [
+      { name: "Foo", baseType: "Bow", primaryValue: 2, listingCount: 500, sparkLine: flat },
+      { name: "Raro", baseType: "Bow", primaryValue: 2, listingCount: 19, sparkLine: flat },
+      { name: "Sube", baseType: "Bow", primaryValue: 2, listingCount: 500, sparkLine: { data: [0, null, 0, 0, 0, 0, 200] } },
+      { name: "Baja", baseType: "Bow", primaryValue: 2, listingCount: 500, sparkLine: { data: [0, 0, 0, 0, 0, 0, -90] } },
+    ] : [{ name: type, baseType: "x", primaryValue: 1, listingCount: 500, sparkLine: flat }] }
+  : { core, items: [{ id: "a", name: type === "Currency" ? "Exalted Orb" : type }, { id: "g", name: "Uncut Skill Gem (Level 19)" }],
+      lines: ["a", "g"].map((id) => ({ id, primaryValue: 0.01, volumePrimaryValue: 1, sparkline: flat })) };
+
+function world(download: (type: string) => unknown = good) {
+  const w = { now: 0, calls: 0, download, cache: new Map<string, unknown>() };
+  const ports: Ports = {
+    now: () => w.now,
+    download: async (type) => (w.calls++, w.download(type)),
+    readCache: async (type) => w.cache.get(type) ?? null,
+    writeCache: async (type, snapshot) => void w.cache.set(type, snapshot),
+  };
+  return Object.assign(w, { load: () => loadBook(ports) });
+}
+const unique = (name: string, base = "Bow") => `Item Class: Bows\nRarity: Unique\n${name}\n${base}\n--------\nItem Level: 80`;
+const orbs = (size: string) => `Item Class: Stackable Currency\r\nRarity: Currency\r\nExalted Orb\r\n--------\r\nStack Size: ${size}\r\n`;
+const session = (...raws: string[]) => raws.reduce(add, EMPTY);
+const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+
+test("suma copias repetidas y deshace la última", async () => {
+  const book = await world().load();
+  const s = session(orbs("9/20"), orbs("9/20"), unique("Foo"));
+  near(valueSession(s, book).total.div, 2.18);
+  near(valueSession(undo(s), book).total.ex, 18);
+});
+
+test("lo que no es un objeto no deja rastro, y otro idioma no guarda texto", () => {
+  for (const raw of ["", "hola", "clave: 123", "Título\n--------\nprivado", "Item Class: a\nRarity: Unique\nprivado"]) assert.equal(add(EMPTY, raw), EMPTY);
+  assert.doesNotMatch(JSON.stringify(session("Clase de objeto: Cinturones\nRareza: Único\nSECRETO\n--------\nSECRETO")), /SECRETO|Cinturones/);
+});
+
+test("cantidades: miles, ilegibles y nivel de gema", async () => {
+  const book = await world().load();
+  assert.equal(valueSession(session(orbs("1,234/20")), book).lines[0].qty, 1234);
+  for (const bad of ["0/20", "abc/20", "9007199254740999/20"]) assert.equal(valueSession(session(orbs(bad)), book).unpriced[0].reason, "unreadable");
+  const gem = "Item Class: Uncut Skill Gems\nRarity: Currency\nUncut Skill Gem\n--------\nLevel: 19";
+  assert.equal(valueSession(session(gem), book).lines.length, 1);
+});
+
+test("avisos: pocos anuncios, subida y más de lo que se comercia; una bajada no avisa", async () => {
+  const book = await world().load();
+  const kinds = (raw: string) => valueSession(session(raw), book).lines[0].doubts.map((d) => d.kind);
+  assert.deepEqual(kinds(unique("Foo")), []);
+  assert.deepEqual(kinds(unique("Raro")), ["few-ads"]);
+  assert.deepEqual(kinds(unique("Sube")), ["spike"]);
+  assert.deepEqual(kinds(unique("Baja")), []);
+  assert.deepEqual(kinds(orbs("9/20")), []);
+  assert.deepEqual(kinds(orbs("101/20")), ["more-than-market"]);
+});
+
+test("sin precio: otra base, no listado y sin identificar son motivos distintos", async () => {
+  const report = valueSession(session(unique("Foo", "Runemastered Bow"), unique("Nadie"), "Item Class: Bows\nRarity: Unique\nBow\n--------\nUnidentified"), await world().load());
+  assert.deepEqual(report.unpriced.map((g) => g.reason), ["unidentified", "other-base", "not-listed"]);
+  assert.equal(report.total.div, 0);
+});
+
+test("caché de una hora", async () => {
+  const w = world();
+  await w.load();
+  const first = w.calls;
+  w.now = HOUR - 1;
+  await w.load();
+  assert.equal(w.calls, first);
+  w.now = HOUR;
+  await w.load();
+  assert.equal(w.calls, 2 * first);
+});
+
+test("una respuesta mala nunca lanza ni pisa la caché buena", async () => {
+  const bad: Record<string, () => unknown> = {
+    network: () => { throw new Error("HTTP 500"); },
+    empty: () => ({ core, lines: [] }),
+    nulo: () => null,
+    lineaNula: () => ({ core, lines: [null], items: [null] }),
+    precioTexto: () => ({ core, lines: [{ name: "Foo", baseType: "Bow", primaryValue: "5" }] }),
+  };
+  for (const [name, download] of Object.entries(bad)) {
+    const w = world();
+    await w.load();
+    w.now = 2 * HOUR;
+    w.download = download;
+    const book = await w.load();
+    assert.ok(book.sources.every((s) => s.state === "old" && s.at === 0), name);
+    assert.equal((w.cache.get("Currency") as { at: number }).at, 0, name);
+    near(valueSession(session(orbs("9/20")), book).total.ex, 9);
+  }
+});
+
+test("un histórico malformado conserva el precio, y una caché corrupta se ignora", async () => {
+  const w = world(() => ({ core, lines: [{ name: "Foo", baseType: "Bow", primaryValue: 2, listingCount: 500, sparkLine: { data: {} } }] }));
+  for (const junk of ["x", { at: "ayer" }, { at: 0, data: { core, lines: [null] } }]) {
+    w.cache.set("UniqueWeapons", junk);
+    near(valueSession(session(unique("Foo")), await w.load()).total.div, 2);
+  }
+});
+
+test("sin red ni caché no se afirma que el objeto no tenga precio", async () => {
+  const book = await world(() => { throw new Error("sin red"); }).load();
+  const [group] = valueSession(session(orbs("9/20")), book).unpriced;
+  assert.equal(group.reason, "source-down");
+  assert.equal(group.items[0].qty, 9);
+});
