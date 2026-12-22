@@ -1,0 +1,5 @@
+Clase de objeto: Cinturones
+Rareza: Único
+SECRETO-NOMBRE
+--------
+SECRETO-TEXTO

@@ -1,0 +1,5 @@
+Item Class: Stackable Currency
+Rarity: Currency
+Regal Orb
+--------
+Stack Size: 9,999,999/20

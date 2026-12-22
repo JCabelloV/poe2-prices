@@ -1,0 +1,6 @@
+Item Class: Quarterstaves
+Rarity: Unique
+The Sentry
+Base Inventada
+--------
+Item Level: 80
