@@ -3,7 +3,7 @@ import type { PriceBook } from "../core/book.ts";
 import type { Loaded } from "../core/cached.ts";
 import type { League } from "../core/leagues.ts";
 import * as say from "../core/messages.ts";
-import { REASONS, valueSession, type Line, type Reason, type Report, type Session, type Unpriced } from "../core/session.ts";
+import { REASONS, reviewRares, valueSession, type Line, type Rare, type Reason, type Report, type Session, type Unpriced } from "../core/session.ts";
 
 export type Screen = {
   session: Session;
@@ -46,6 +46,9 @@ export function render(screen: Screen) {
   renderLeagues(screen);
   $("empty").hidden = session.length > 0;
   $("lines").replaceChildren(...(report?.lines ?? []).map((line) => lineItem(line, book?.exPerDiv ?? 0)));
+  const rares = reviewRares(session);
+  $("rares").hidden = !rares.length;
+  $("rare-lines").replaceChildren(...rares.map(rareItem));
   for (const [reason, group] of groups) fillGroup(group, report?.unpriced.find((g) => g.reason === reason));
   undoButton.disabled = !screen.canUndo;
   startOverButton.disabled = !session.length;
@@ -56,7 +59,7 @@ function renderTotal({ session, book, loading }: Screen, report: Report | null) 
   const [main, other] = priced ? say.bySize(report.total) : [loading ? "Cargando…" : "Sin precios", ""];
   setText("total", main);
   setText("total-other", other);
-  setText("doubtful", priced ? say.doubtfulText(report.doubtful) : say.waitingText(session.length));
+  setText("doubtful", priced ? say.doubtfulText(report.doubtful) : say.waitingText(session.filter((r) => r.kind !== "rare").length));
   $("doubtful").classList.toggle("warn", Boolean(report?.doubtful.div));
 }
 
@@ -67,11 +70,12 @@ function renderLast({ session, book, loading }: Screen) {
   const report = last && book && valueSession([last], book);
   const line = report?.lines[0];
   const group = report?.unpriced[0];
+  const verdict = last && reviewRares([last])[0]?.verdict;
   // El número cambia aunque se copie dos veces lo mismo: así se ve que la segunda también entró.
   setText("last-count", last ? `Última lectura, n.º ${session.length}` : "Última lectura");
   setText("last-name", last ? say.readingText(last) : "Todavía ninguna");
-  setText("last-value", !last ? "" : line ? say.money(line.value) : group || !loading ? "sin precio" : "cargando…");
-  setText("last-note", group ? say.reasonText[group.reason] : (line?.doubts ?? []).map((d) => say.doubtText(d, book?.exPerDiv ?? 0)).join(". "));
+  setText("last-value", !last ? "" : verdict ? say.levelText[verdict.level] : line ? say.money(line.value) : group || !loading ? "sin precio" : "cargando…");
+  setText("last-note", verdict ? say.verdictText(verdict) : group ? say.reasonText[group.reason] : (line?.doubts ?? []).map((d) => say.doubtText(d, book?.exPerDiv ?? 0)).join(". "));
   $("last-note").classList.toggle("warn", Boolean(line));
   if (session.length > shown && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     $("last").animate([{ backgroundColor: "#3a3d47" }, {}], 700);
@@ -112,6 +116,22 @@ function lineItem(line: Line, exPerDiv: number): HTMLElement {
   const detail = [line.qty > 1 && `${say.money(line.unit)} cada uno`, say.copiesText(line.copies)].filter(Boolean).join(", ");
   if (detail) item.append(el("p", "quiet", detail));
   item.append(...line.doubts.map((d) => el("p", "warn", say.doubtText(d, exPerDiv))));
+  return item;
+}
+
+function rareItem({ name, base, copies, verdict }: Rare): HTMLElement {
+  const item = el("li");
+  const row = el("p", "row");
+  row.append(itemName(say.withBase(name, base)), " ", el("span", `value ${verdict.level}`, say.levelText[verdict.level]));
+  item.append(row, el("p", "quiet", [say.verdictText(verdict), say.copiesText(copies)].filter(Boolean).join(". ")));
+  if (verdict.level !== "cheap") {
+    item.append(el("p", "ask", "Marca solo esto en el buscador:"));
+    const search = el("ul", "search");
+    search.append(...verdict.search.map((m) => el("li", "", say.modText(m))));
+    item.append(search);
+    if (verdict.also.length) item.append(el("p", "quiet", `También ayuda: ${say.modsText(verdict.also)}`));
+    if (verdict.rest.length) item.append(el("p", "quiet", `No suma: ${say.modsText(verdict.rest)}`));
+  }
   return item;
 }
 

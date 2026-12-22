@@ -64,13 +64,14 @@ Capturas útiles (los índices empiezan en 0):
 | 0-28 | sesión real de 29 objetos: 15 con precio, 14 sin precio |
 | 12 y 29 | The Sentry, base normal y Runemastered |
 | 14 | 9 Exalted Orb, que siempre valen `9 ex` |
-| 20 | un raro, Damnation Tread |
+| 20 | un raro sin sus modificadores, Damnation Tread |
 | 31 | único sin identificar |
 | 32 | 1234 Exalted Orb |
 | 34 | texto privado que no es un objeto |
 | 35 | objeto en español |
 | `regal-de-sobra` | casi 10 millones de Regal Orb: siempre da aviso |
 | `otra-base` | The Sentry con una base inventada |
+| `raro-bueno`, `raro-lento`, `raro-sin-reglas` | raros inventados con sus modificadores |
 | `privado-con-separador`, `otro-idioma` | textos con la palabra SECRETO, que no debe aparecer en ningún sitio |
 
 Los precios cambian cada hora. No compruebes valores de únicos: usa Exalted Orb, recuentos y nombres.

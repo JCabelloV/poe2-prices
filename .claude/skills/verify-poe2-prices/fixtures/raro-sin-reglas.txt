@@ -1,0 +1,9 @@
+Item Class: Waystones
+Rarity: Rare
+Blasted Control
+Waystone (Tier 16)
+--------
+Item Level: 79
+--------
+{ Prefix Modifier "Painful" (Tier: 1) }
+30(26-30)% increased Monster Damage

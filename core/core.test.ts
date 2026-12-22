@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { loadBook, type SourceType } from "./book.ts";
 import type { Resource } from "./cached.ts";
 import { loadLeagues } from "./leagues.ts";
-import { add, EMPTY, valueSession } from "./session.ts";
+import { add, EMPTY, reviewRares, valueSession } from "./session.ts";
 
 const HOUR = 3_600_000;
 const core = { primary: "divine", rates: { exalted: 100 } };
@@ -138,4 +138,33 @@ test("una liga que cotiza en exalted se valora igual que una en divine", async (
   near(report.total.div, 1);
   near(report.total.ex, 20);
   assert.deepEqual(report.lines[0].doubts, []);
+});
+
+const rare = (itemClass: string, ...mods: string[]) => `Item Class: ${itemClass}\nRarity: Rare\nDoom Song\nBase\n--------\nItem Level: 80\n--------\n{ Implicit Modifier — Life }\n+30(20-30) to maximum Life\n--------\n${mods.join("\n")}`;
+const LIFE = '{ Prefix Modifier "Fecund" (Tier: 1) — Life }\n+161(150-174) to maximum Life';
+const FAST = '{ Suffix Modifier "of Speed" (Tier: 1) — Speed }\n35% increased Movement Speed';
+const FIRE = (tier: number) => `{ Desecrated Suffix Modifier "of the Volcano" (Tier: ${tier}) — Fire, Resistance }\n+32(31-35)% to Fire Resistance (desecrated)`;
+const review = (raw: string) => reviewRares(session(raw))[0].verdict;
+
+test("raros: tres modificadores buenos para el mismo comprador prometen, y se dice cuáles buscar", () => {
+  const v = review(rare("Boots", FIRE(3), LIFE, FAST));
+  assert.equal(v.level, "high");
+  assert.deepEqual(v.search.map((m) => m.text), ["+161 to maximum Life", "35% increased Movement Speed", "+32% to Fire Resistance"]);
+});
+
+test("raros: ni las botas lentas, ni los niveles bajos, ni lo que sirve a compradores distintos", () => {
+  assert.equal(review(rare("Boots", LIFE, FIRE(1))).missing, "#% increased Movement Speed");
+  assert.equal(review(rare("Belts", LIFE.replace("Tier: 1", "Tier: 8"), FIRE(7))).level, "cheap");
+  const fire = '{ Prefix Modifier "a" (Tier: 1) }\n90(80-90)% increased Fire Damage';
+  const cold = '{ Prefix Modifier "b" (Tier: 1) }\n90(80-90)% increased Cold Damage';
+  assert.equal(review(rare("Wands", fire, cold)).level, "cheap");
+});
+
+test("raros: sin detalle, sin identificar o sin reglas se dice por qué, y sin precios se revisan igual", async () => {
+  const book = await world().load();
+  const reason = (raw: string) => valueSession(session(raw), book).unpriced[0].reason;
+  assert.equal(reason("Item Class: Rings\nRarity: Rare\nDoom Song\nIron Ring\n--------\n+5 to maximum Life"), "no-details");
+  assert.equal(reason("Item Class: Rings\nRarity: Rare\nIron Ring\n--------\nUnidentified"), "unidentified");
+  assert.equal(reason(rare("Waystones", LIFE)), "no-rules");
+  assert.deepEqual(valueSession(session(rare("Belts", LIFE)), book).unpriced, []);
 });

@@ -6,6 +6,7 @@
   --text: #ecebe8;
   --quiet: #a3a5ad;
   --warn: #e8ab4a;
+  --good: #7fc58c;
   font: 14px/1.4 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -49,7 +50,12 @@ h1 { font-size: 13px; font-weight: 400; color: var(--quiet); }
 /* Lista */
 main { overflow: auto; padding-bottom: 12px; }
 #empty { padding: 24px 16px; color: var(--quiet); font-size: 16px; }
-#lines li { padding: 7px 16px; border-bottom: 1px solid var(--rule); }
+#lines li, #rare-lines > li { padding: 7px 16px; border-bottom: 1px solid var(--rule); }
+h2 { padding: 16px 16px 4px; font-size: 13px; font-weight: 400; color: var(--quiet); }
+.high { color: var(--good); }
+.cheap { color: var(--quiet); font-weight: 400; }
+.ask { margin-top: 4px; font-size: 13px; }
+.search { padding-left: 16px; list-style: square; }
 details { padding: 0 16px; border-bottom: 1px solid var(--rule); }
 summary { padding: 8px 0; color: var(--quiet); cursor: pointer; }
 .count { color: var(--text); font-weight: 600; }

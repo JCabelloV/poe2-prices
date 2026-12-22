@@ -10,7 +10,7 @@ poe.ninja / caché ──loadBook──> PriceBook ─────┘
 
 ## Forma de los datos
 
-- `Reading`: `stack` (nombre, cantidad), `unique` (nombre, base) o `unpriceable` (motivo, etiqueta). La etiqueta es `null` si no supimos leer el texto.
+- `Reading`: `stack` (nombre, cantidad), `unique` (nombre, base), `rare` (nombre, base, clase, modificadores) o `unpriceable` (motivo, etiqueta). La etiqueta es `null` si no supimos leer el texto.
 - `Session`: `readonly Reading[]`. Vacía es `EMPTY`.
 - `Quote`: hechos del mercado, es decir, precio en divine, actividad (anuncios o unidades) y mínimo de la semana.
 - `Doubt`: `few-ads`, `few-trades`, `more-than-market` o `spike`, cada una con el número que la explica. Se decide al valorar, porque una de ellas depende de cuántas unidades tienes.
@@ -29,6 +29,7 @@ La clave de un único es nombre **y** base: The Sentry vale 0,81 ex o 228 ex seg
 | `cached.ts` | caché de 1 h y qué usar cuando algo falla | qué guarda, disco y red reales (`Resource`) |
 | `book.ts` | las 22 categorías | caché, disco y red reales |
 | `leagues.ts` | lista de ligas de poe.ninja | cuál está elegida |
+| `wanted.ts` | qué busca cada comprador en un raro | precios, textos |
 | `session.ts` | sumar, agrupar | textos para el jugador |
 | `messages.ts` | todo el español que se muestra | reglas |
 
@@ -77,6 +78,15 @@ Hay un cuarto aviso, `more-than-market`: tienes más unidades de las que se come
 
 **Límites.** Es una foto de un solo día de una liga joven, y la muestra de subidas en apilables es de 20 casos. El recuento de anuncios es el de hoy, no el de ayer. Conviene repetir la medida dentro de unas semanas. El precio de un único tampoco distingue buenas y malas tiradas.
 
+## Raros
+
+No hay una fuente permitida con precios de raros de PoE2: los alijos públicos de la API de GGG son solo de PoE1 y sus términos prohíben extraer datos de la web. Por eso `judge()` da una orientación y nunca una cifra.
+
+- **Por comprador.** Un raro vale por dos o tres modificadores que sirven a la misma persona. `wanted.ts` tiene una tabla de compradores por tipo de objeto, y se elige el que más aprovecha el objeto. Daño de fuego y de frío en la misma varita no se suman.
+- **Por nivel.** El juego dice el nivel de cada modificador y 1 es el mejor. Los niveles 1 y 2 dan 2 puntos; 3, 4 y los que no traen nivel, 1; el resto, 0. Solo puntúa lo principal para ese comprador. Resistencias y atributos cuentan como complemento.
+- **Veredicto.** `high` pide 4 puntos y 3 modificadores útiles. `look`, 1 punto y 2 útiles, o 3 de nivel 1 o 2. Unas botas sin velocidad de movimiento de nivel 4 o mejor son siempre `cheap`.
+- **Límites.** Los cortes se eligieron mirando 14 raros de ejemplo de Exiled Exchange 2 y solo dos traían precio. No miran la base, la calidad ni el nivel de objeto. Joyas, mapas y tablillas no tienen reglas.
+
 ## Agrupación
 
 - **Con precio:** una línea por objeto distinto. Las copias se suman y se ve cuántas hubo (`3 copias`), así se detecta una copia por error.
@@ -89,7 +99,9 @@ Hay un cuarto aviso, `more-than-market`: tienes más unidades de las que se come
 | `unidentified` | único sin identificar |
 | `other-base` | poe.ninja tiene ese único en otras bases, pero no en la tuya |
 | `not-listed` | se cargó todo y poe.ninja no lo tiene |
-| `rare-magic` | fuera de alcance |
+| `no-details` | raro copiado sin sus modificadores |
+| `no-rules` | raro de un tipo sin reglas, como los mapas |
+| `magic` | fuera de alcance |
 
 `source-down` y `not-listed` están separados a propósito: decir «no tiene precio» cuando falló la descarga sería mentir. La demo comprueba que líneas y grupos suman todas las lecturas.
 

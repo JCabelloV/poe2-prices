@@ -3,6 +3,7 @@ import { STACK_TYPES, type PriceBook } from "./book.ts";
 import { parseItem, type Reading, type Unpriceable } from "./item.ts";
 import { doubtsAbout, type Doubt } from "./doubts.ts";
 import { stackKey, uniqueKey } from "./quotes.ts";
+import { judge, type Verdict } from "./wanted.ts";
 
 export type Session = readonly Reading[];
 export const EMPTY: Session = [];
@@ -13,7 +14,7 @@ export function add(session: Session, raw: string): Session {
   return reading ? [...session, reading] : session;
 }
 
-export type Reason = Unpriceable | "source-down" | "other-base" | "not-listed";
+export type Reason = Unpriceable | "source-down" | "other-base" | "not-listed" | "no-rules";
 export type Money = { div: number; ex: number };
 export type Line = { name: string; base: string | null; copies: number; qty: number; unit: Money; value: Money; doubts: Doubt[] };
 type Aside = { label: string | null; copies: number; qty: number };
@@ -25,7 +26,22 @@ export type Report = {
   doubtful: Money; // parte de `total` que viene de líneas con dudas
 };
 
-export const REASONS: Reason[] = ["source-down", "unreadable", "unidentified", "other-base", "not-listed", "rare-magic"];
+export const REASONS: Reason[] = ["source-down", "unreadable", "unidentified", "other-base", "not-listed", "no-details", "no-rules", "magic"];
+
+export type Rare = { name: string; base: string; copies: number; verdict: Verdict };
+const LEVELS = ["high", "look", "cheap"];
+
+/** Los raros no tienen precio, así que se revisan aunque no haya red. De más a menos prometedor. */
+export function reviewRares(session: Session): Rare[] {
+  const rares = new Map<string, Rare>();
+  for (const r of session) {
+    const verdict = r.kind === "rare" ? judge(r.itemClass, r.mods) : null;
+    if (r.kind !== "rare" || !verdict) continue;
+    const key = JSON.stringify(r);
+    rares.set(key, { name: r.name, base: r.base, copies: (rares.get(key)?.copies ?? 0) + 1, verdict });
+  }
+  return [...rares.values()].sort((a, b) => LEVELS.indexOf(a.verdict.level) - LEVELS.indexOf(b.verdict.level));
+}
 
 export function valueSession(session: Session, book: PriceBook): Report {
   const money = (div: number): Money => ({ div, ex: div * (book.exPerDiv ?? 0) });
@@ -40,6 +56,10 @@ export function valueSession(session: Session, book: PriceBook): Report {
   for (const r of session) {
     if (r.kind === "unpriceable") {
       setAside(r.reason, r.label);
+      continue;
+    }
+    if (r.kind === "rare") {
+      if (!judge(r.itemClass, r.mods)) setAside("no-rules", `${r.name} (${r.base})`);
       continue;
     }
     const key = r.kind === "unique" ? uniqueKey(r.name, r.base) : stackKey(r.name);

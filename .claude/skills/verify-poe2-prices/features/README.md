@@ -30,6 +30,7 @@ Un título, un párrafo y cuatro apartados: `Sub-features`, `How to get to it (u
 ## Funciones
 
 - [Valorar objetos](./valorar-objetos.md): copiar, total, copias repetidas y avisos de precio dudoso.
+- [Raros](./raros.md): veredicto y qué modificadores buscar.
 - [Objetos sin precio](./objetos-sin-precio.md): grupos por motivo y privacidad del texto ajeno.
 - [Deshacer y empezar de cero](./deshacer.md): botones y teclado.
 - [Ligas](./ligas.md): cambiar de liga, ligas que cotizan en exalted y liga recordada.

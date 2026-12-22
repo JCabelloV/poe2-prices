@@ -1,0 +1,11 @@
+Item Class: Boots
+Rarity: Rare
+Mire Track
+Base Inventada
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Fecund" (Tier: 1) — Life }
++161(150-174) to maximum Life
+{ Suffix Modifier "of the Volcano" (Tier: 1) — Elemental, Fire, Resistance }
++44(41-45)% to Fire Resistance

@@ -2,8 +2,9 @@
 import { STACK_TYPES, UNIQUE_TYPES, type PriceBook, type SourceType } from "./book.ts";
 import type { Problem } from "./cached.ts";
 import type { Doubt } from "./doubts.ts";
-import type { Reading } from "./item.ts";
+import type { Mod, Reading } from "./item.ts";
 import type { Money, Reason } from "./session.ts";
+import type { Level, Verdict } from "./wanted.ts";
 
 const num = (n: number, digits: number) => n.toLocaleString("es-ES", { maximumFractionDigits: digits });
 
@@ -27,10 +28,25 @@ export const unreadableText = "Objeto que no se puede leer";
 export function readingText(r: Reading): string {
   switch (r.kind) {
     case "stack": return quantity(r.qty, r.name);
-    case "unique": return withBase(r.name, r.base);
+    case "unique":
+    case "rare": return withBase(r.name, r.base);
     case "unpriceable": return r.label ?? unreadableText;
   }
 }
+
+export const levelText: Record<Level, string> = { high: "puede valer mucho", look: "merece mirarlo", cheap: "véndelo barato" };
+
+export function verdictText(v: Verdict): string {
+  if (v.missing) return "Sin velocidad de movimiento alta, casi nadie compra unas botas";
+  switch (v.level) {
+    case "high": return `Varios modificadores buenos para ${v.who}`;
+    case "look": return `Tiene algo útil para ${v.who}`;
+    case "cheap": return "Pocos modificadores buenos que le sirvan a un mismo comprador";
+  }
+}
+
+export const modText = (m: Mod) => (m.tier === null ? m.text : `${m.text} (nivel ${m.tier})`);
+export const modsText = (mods: Mod[]) => mods.map(modText).join("; ");
 
 export function doubtText(d: Doubt, exPerDiv: number): string {
   switch (d.kind) {
@@ -44,10 +60,12 @@ export function doubtText(d: Doubt, exPerDiv: number): string {
 export const reasonText: Record<Reason, string> = {
   "source-down": "Precios sin cargar: reintenta más tarde",
   unreadable: "No se pueden leer. Si el juego no está en inglés, cámbialo y vuelve a copiarlos",
-  unidentified: "Únicos sin identificar: identifícalos y vuelve a copiarlos",
+  unidentified: "Sin identificar: identifícalos y vuelve a copiarlos",
   "other-base": "Únicos con precio en otras bases, pero no en la tuya",
   "not-listed": "poe.ninja no tiene su precio",
-  "rare-magic": "Raros y mágicos: esta app no los valora",
+  "no-details": "Raros sin detalle: cópialos con Ctrl+Alt+C para ver sus modificadores",
+  "no-rules": "Raros de un tipo que esta app aún no sabe revisar",
+  magic: "Mágicos: esta app no los valora",
 };
 
 const problemText: Record<Problem, string> = {

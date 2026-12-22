@@ -4,7 +4,8 @@ App de escritorio para Linux que dice cuánto vale tu inventario de Path of Exil
 
 - Los precios vienen de [poe.ninja](https://poe.ninja/poe2/economy) y se guardan una hora. Si la red falla, usa los últimos y lo avisa.
 - Señala los precios poco fiables y explica por qué.
-- Son precios de anuncios: no miran las tiradas de tu objeto. No valora raros ni mágicos.
+- Son precios de anuncios: no miran las tiradas de tu objeto. No valora los objetos mágicos.
+- De un raro no da precio. Cópialo con Ctrl+Alt+C y te dirá si puede valer mucho y qué modificadores marcar en el buscador del juego. Son reglas escritas a mano (`core/wanted.ts`), no datos del mercado.
 - Solo mira textos con el formato de un objeto. El resto de lo que copies se descarta sin guardarlo ni registrarlo.
 
 ## Requisitos
