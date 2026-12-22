@@ -1,141 +1,156 @@
-// Qué busca la gente en un raro. Reglas escritas a mano: orientan, no dan un precio.
-import type { Mod } from "./item.ts";
+// Qué vale la pena buscar en un raro: pasos 2 y 3 de CRITERIO.md. No da precios.
+import type { Mod, Rare } from "./item.ts";
+import { MAXIMA } from "./maxima.ts";
 
-/** Un comprador típico. `core` es lo que da valor; `extra` solo lo completa. */
-export type Buyer = { who: string; core: string[]; extra: string[] };
-type Rules = { must?: string; buyers: Buyer[] };
+/** Lo que se compara entre dos objetos: un texto del juego con "#", o una de las sumas de `Rare.totals`. */
+export type Traits = ReadonlyMap<string, number>;
+/** Algo que marcar en el buscador. La defensa es una sola clave, aunque sean armadura y evasión. */
+export type Key = {
+  traits: string[];
+  signals: number;
+  share: number; // qué parte de su máximo natural alcanza
+  mods: Mod[];
+};
 
-export type Level = "high" | "look" | "cheap";
+export type Level = "high" | "look" | "none";
 export type Verdict = {
-  level: Level;
-  who: string;
-  search: Mod[]; // los que conviene dejar marcados en el buscador, de más a menos importante
-  also: Mod[]; // también suman, pero marcarlos todos deja la búsqueda sin resultados
-  rest: Mod[]; // no suman para ese comprador, o son de nivel bajo
-  missing: string | null; // modificador sin el que casi nadie lo compra
+  level: Level | null; // null = tipo sin señales medidas, como las joyas: solo se compara
+  signals: number;
+  skills: boolean; // trae niveles de habilidades altos, que bastan solos
+  search: Key[]; // de más a menos importante
+  also: Key[]; // también son señales, pero marcarlo todo deja la búsqueda sin resultados
+  rest: Mod[];
 };
 
-const LIFE = "# to maximum Life";
-const ENERGY = ["# to maximum Energy Shield", "#% increased Energy Shield", "#% increased maximum Energy Shield"];
+export const RESISTANCE = "elementalResistance";
+const SIGNAL = 0.6;
+const KEYS = 3;
 const SPEED = "#% increased Movement Speed";
-const SPIRIT = "# to Spirit";
-const RARITY = "#% increased Rarity of Items found";
-const ATTRIBUTES = ["# to Strength", "# to Dexterity", "# to Intelligence", "# to all Attributes"];
-const RESISTANCES = ["#% to Fire Resistance", "#% to Cold Resistance", "#% to Lightning Resistance", "#% to Chaos Resistance", "#% to all Elemental Resistances",
-  "#% to Fire and Cold Resistances", "#% to Fire and Lightning Resistances", "#% to Cold and Lightning Resistances",
-  "#% to Fire and Chaos Resistances", "#% to Cold and Chaos Resistances", "#% to Lightning and Chaos Resistances"];
-const DEFENCES = ["# to Armour", "# to Evasion Rating", "#% increased Armour", "#% increased Evasion Rating", "#% increased Armour and Evasion",
-  "#% increased Armour and Energy Shield", "#% increased Evasion and Energy Shield", "#% increased Armour, Evasion and Energy Shield"];
-const ELEMENTS = [["fuego", "Fire"], ["frío", "Cold"], ["rayo", "Lightning"]] as const;
+const SKILLS = /Level of all .*Skills/;
+const DEFENCES = ["armour", "evasion", "energyShield"] as const;
+const ARMOUR = ["Body Armours", "Helmets", "Gloves", "Boots", "Bucklers", "Targes", "Crest Shields", "Tower Shields"];
+const JEWELLERY = ["Rings", "Amulets", "Belts"];
+// Cuánto pueden faltar para el máximo los niveles de habilidades y seguir bastando solos. El resto, 2.
+const SKILLS_GAP: Record<string, number> = Object.fromEntries([
+  ...["Wands", "Staves", "Sceptres", "Foci", "Quivers"].map((c) => [c, 1]),
+  ...[...ARMOUR, "Rings", "Belts"].map((c) => [c, 0]),
+]);
+// Nadie paga más por ellos, salvo en joyas.
+const IGNORED = /Accuracy|Regeneration|Strength|Dexterity|Intelligence|Attribute|Stun|Light Radius|Leech|per Enemy|Thorns|reduced|to maximum Mana|Rarity/i;
+const FLAT_DEFENCE = /^# to (Armour|Evasion Rating|maximum Energy Shield)$/;
+const DEFENCE = /^#% increased (?!.*Recharge).*(Armour|Evasion|Energy Shield)/;
+const PHYSICAL = /^(#% increased Physical Damage|Adds # to # Physical Damage)$/;
+const ELEMENTAL = /^Adds # to # (Fire|Cold|Lightning) Damage$/;
+const ATTACK_SPEED = "#% increased Attack Speed";
 
-// `local`: en armaduras y escudos, la defensa de la propia pieza es parte de lo que se paga.
-const armour = (local: string[], extra: string[] = []): Buyer[] => [
-  { who: "personajes de vida y defensas", core: [LIFE, ...local], extra: [...RESISTANCES, ...ATTRIBUTES, RARITY, ...extra] },
-  { who: "personajes de escudo de energía", core: [...ENERGY, ...local.filter((s) => s.includes("Energy Shield"))], extra: [LIFE, ...RESISTANCES, ...ATTRIBUTES, RARITY, ...extra] },
-];
+const isArmour = (itemClass: string) => ARMOUR.includes(itemClass);
+const defencesOf = ({ itemClass, totals }: Rare) => (isArmour(itemClass) ? DEFENCES.filter((d) => totals[d]) : []);
+/** El buscador separa las armaduras por su combinación de defensas: son mercados distintos. */
+export const sameMarket = (a: Rare, b: Rare) => a.itemClass === b.itemClass && defencesOf(a).join() === defencesOf(b).join();
 
-const weapon = (skills: string[], extra: string[] = []): Buyer[] => {
-  const shared = ["#% increased Attack Speed", "#% to Critical Hit Chance", "#% to Critical Damage Bonus", "# to Level of all Attack Skills", ...skills];
-  const elemental = ELEMENTS.map(([, e]) => `Adds # to # ${e} Damage`);
-  return [
-    // El daño elemental plano del arma también suma en cada golpe de quien busca daño físico.
-    { who: "daño físico", core: ["#% increased Physical Damage", "Adds # to # Physical Damage", ...elemental, ...shared], extra },
-    { who: "daño elemental", core: [...elemental, "#% increased Elemental Damage with Attacks", ...shared], extra },
-  ];
-};
-
-const caster: Buyer[] = [...ELEMENTS, ["caos", "Chaos"], ["físico", "Physical"]].map(([who, e]) => ({
-  who: `hechizos de ${who}`,
-  core: ["#% increased Spell Damage", "#% increased Cast Speed", "# to Level of all Spell Skills", `# to Level of all ${e} Spell Skills`,
-    e === "Physical" ? "#% increased Spell Physical Damage" : `#% increased ${e} Damage`, `Gain #% of Damage as Extra ${e} Damage`],
-  extra: ["#% increased Critical Hit Chance for Spells", "#% increased Critical Spell Damage Bonus", "# to maximum Mana", "#% increased Mana Regeneration Rate"],
-}));
-
-const attackJewellery: Buyer = {
-  who: "personajes de ataque",
-  core: ["Adds # to # Physical Damage to Attacks", ...ELEMENTS.map(([, e]) => `Adds # to # ${e} damage to Attacks`), "#% increased Elemental Damage with Attacks"],
-  extra: [LIFE, "# to Accuracy Rating", ...RESISTANCES, ...ATTRIBUTES],
-};
-const rarity: Buyer = { who: "quien busca más botín", core: [RARITY], extra: [LIFE, ...ENERGY, ...RESISTANCES, ...ATTRIBUTES] };
-
-const melee: Rules = { buyers: weapon(["# to Level of all Melee Skills"]) };
-const shield: Rules = { buyers: armour(DEFENCES, ["#% increased Block chance"]) };
-const spells: Rules = { buyers: caster };
-
-// La clave es el texto de "Item Class:".
-const RULES: Record<string, Rules> = {
-  Boots: { must: SPEED, buyers: armour([SPEED]) },
-  Gloves: { buyers: [...armour([]), { ...attackJewellery, core: [...attackJewellery.core, "#% increased Attack Speed", "#% increased Critical Damage Bonus", "# to Level of all Melee Skills"] }] },
-  Helmets: { buyers: armour([], [SPIRIT]).concat({ who: "invocadores", core: ["# to Level of all Minion Skills", SPIRIT], extra: [LIFE, ...ENERGY, ...RESISTANCES] }) },
-  "Body Armours": { buyers: armour([...DEFENCES, SPIRIT]) },
-  Belts: { buyers: armour([]) },
-  Shields: shield,
-  Targes: shield,
-  Bucklers: shield,
-  Rings: { buyers: [...armour([]), attackJewellery, { who: "lanzadores de hechizos", core: ["#% increased Cast Speed", "#% increased Spell Damage", ...ELEMENTS.map(([, e]) => `#% increased ${e} Damage`), "#% increased Chaos Damage"], extra: ["# to maximum Mana", "#% increased Mana Regeneration Rate", LIFE, ...ENERGY, ...RESISTANCES, ...ATTRIBUTES] }, rarity] },
-  Amulets: { buyers: [
-    ...armour([SPIRIT], ["#% increased maximum Life"]),
-    ...[["hechizos", "Spell", ["#% increased Spell Damage", "#% increased Cast Speed"]], ["cuerpo a cuerpo", "Melee", []], ["proyectiles", "Projectile", []], ["invocadores", "Minion", []]].map(([who, skill, more]) => ({
-      who: skill === "Minion" ? "invocadores" : `personajes de ${who}`,
-      core: [`# to Level of all ${skill} Skills`, SPIRIT, ...(skill === "Minion" ? [] : ["#% increased Critical Hit Chance", "#% increased Critical Damage Bonus"]), ...(more as string[])],
-      extra: [LIFE, ...ENERGY, ...RESISTANCES, ...ATTRIBUTES],
-    })),
-    rarity,
-  ] },
-  Quivers: { buyers: weapon(["# to Level of all Projectile Skills", "Adds # to # Physical Damage to Attacks", ...ELEMENTS.map(([, e]) => `Adds # to # ${e} damage to Attacks`), "#% increased Damage with Bow Skills", "#% increased Critical Hit Chance for Attacks", "#% increased Critical Damage Bonus for Attack Damage"], [LIFE, ...RESISTANCES]) },
-  Foci: { buyers: caster.map((b) => ({ ...b, core: [...b.core, ...ENERGY] })) },
-  Wands: spells,
-  Staves: spells,
-  Sceptres: { buyers: [{ who: "invocadores", core: ["#% increased Spirit", "# to Level of all Minion Skills", "Minions deal #% increased Damage", "Allies in your Presence deal #% increased Damage", "Allies in your Presence have #% increased Attack Speed", "Allies in your Presence have #% increased Cast Speed"], extra: ["Minions have #% increased maximum Life", "# to maximum Mana", "#% increased Mana Regeneration Rate"] }] },
-  Bows: { buyers: weapon(["# to Level of all Projectile Skills", "Bow Attacks fire # additional Arrows", "Bow Attacks fire an additional Arrow"]) },
-  Crossbows: { buyers: weapon(["# to Level of all Projectile Skills", "Loads an additional bolt", "Loads # additional bolts"]) },
-  Spears: { buyers: weapon(["# to Level of all Melee Skills", "# to Level of all Projectile Skills"]) },
-  Quarterstaves: melee,
-  Talismans: melee,
-  "One Hand Maces": melee,
-  "Two Hand Maces": melee,
-  "One Hand Swords": melee,
-  "Two Hand Swords": melee,
-  "One Hand Axes": melee,
-  "Two Hand Axes": melee,
-  Flails: melee,
-  Daggers: melee,
-  Claws: melee,
-};
-export const rules: Readonly<Record<string, Rules>> = RULES;
-
-/** Cuánto importa un modificador en ese tipo de objeto, sea quien sea el comprador. */
-export function roleOf(itemClass: string, stat: string): "core" | "extra" | "none" {
-  const buyers = Object.hasOwn(RULES, itemClass) ? RULES[itemClass].buyers : [];
-  if (buyers.some((b) => b.core.includes(stat))) return "core";
-  return buyers.some((b) => b.extra.includes(stat)) ? "extra" : "none";
+/** El total que ya incluye este modificador, con la base y la calidad. null = se compara por sí mismo. */
+function totalsWith(stat: string, rare: Rare): string[] | null {
+  const { physicalDps = 0, elementalDps = 0 } = rare.totals;
+  if (physicalDps && PHYSICAL.test(stat)) return ["physicalDps"];
+  if (elementalDps && ELEMENTAL.test(stat)) return ["elementalDps"];
+  if ((physicalDps || elementalDps) && stat === ATTACK_SPEED) return [physicalDps >= elementalDps ? "physicalDps" : "elementalDps"];
+  const defences = defencesOf(rare);
+  return defences.length && (DEFENCE.test(stat) || FLAT_DEFENCE.test(stat)) ? defences : null;
 }
 
-/** Niveles 1 y 2 = 2 puntos; 3 y 4 = 1; el resto no atrae a nadie. Los de esencia no traen nivel: 1. */
-const strength = (mod: Mod) => (mod.tier === null ? 1 : mod.tier <= 2 ? 2 : mod.tier <= 4 ? 1 : 0);
-const gives = (mod: Mod, stats: string[]) => mod.stats.some((s) => stats.includes(s));
+/** Cuántos de los tres elementos cubre: "a todas" cuenta tres veces. */
+function elementsIn(stat: string): number {
+  if (!stat.includes("Resistance") || /maximum|Minions|Allies|Penetrat/i.test(stat)) return 0;
+  return stat.includes("all Elemental") ? 3 : ["Fire", "Cold", "Lightning"].filter((e) => stat.includes(e)).length;
+}
+const CHAOS = "#% to Chaos Resistance";
+
+/** Todo lo útil de un raro, sumado. */
+export function traitsOf(rare: Rare): Traits {
+  const traits = new Map<string, number>();
+  const sum = (name: string, value: number) => traits.set(name, (traits.get(name) ?? 0) + value);
+  for (const name of ["physicalDps", "elementalDps", ...defencesOf(rare)] as const) if (rare.totals[name]) sum(name, rare.totals[name]);
+  for (const { stats, values } of rare.mods) stats.forEach((stat, i) => {
+    if (totalsWith(stat, rare) || isIgnored(stat, rare.itemClass)) return;
+    const elements = elementsIn(stat);
+    if (elements) sum(RESISTANCE, elements * values[i]);
+    if (elements && stat.includes("Chaos")) sum(CHAOS, values[i]);
+    if (!elements) sum(stat, values[i]);
+  });
+  return new Map([...traits].filter(([, value]) => value > 0));
+}
+
+const isIgnored = (stat: string, itemClass: string) =>
+  itemClass !== "Jewels" && (IGNORED.test(stat) || (isArmour(itemClass) && FLAT_DEFENCE.test(stat)));
+
+function shareOf(itemClass: string, stat: string, value: number): number {
+  const max = MAXIMA[itemClass][stat];
+  if (max) return value / max;
+  // En anillos, amuletos y cinturones, lo que no sale en la lista natural suele ser especial.
+  return JEWELLERY.includes(itemClass) ? SIGNAL : 0;
+}
+
+function skillsAreEnough(itemClass: string, stat: string, value: number): boolean {
+  const max = MAXIMA[itemClass][stat] ?? Math.max(0, ...Object.entries(MAXIMA[itemClass]).filter(([s]) => SKILLS.test(s)).map(([, v]) => v));
+  return value >= Math.max(1, max - (SKILLS_GAP[itemClass] ?? 2));
+}
 
 /** null = no hay reglas para ese tipo de objeto. */
-export function judge(itemClass: string, mods: Mod[]): Verdict | null {
-  const found = Object.hasOwn(RULES, itemClass) ? RULES[itemClass] : null;
-  if (!found) return null;
-  const useful = mods.filter((m) => strength(m) > 0);
-  const missing = found.must && !useful.some((m) => gives(m, [found.must!])) ? found.must : null;
+export function judge(rare: Rare): Verdict | null {
+  const { itemClass, mods } = rare;
+  if (!Object.hasOwn(MAXIMA, itemClass)) return null;
 
-  // No se suman modificadores de compradores distintos: se elige el que más aprovecha el objeto.
-  const [best] = found.buyers.map((buyer) => {
-    const strongest = (some: Mod[]) => some.sort((a, b) => strength(b) - strength(a));
-    const core = strongest(useful.filter((m) => gives(m, buyer.core)));
-    const extra = strongest(useful.filter((m) => !core.includes(m) && gives(m, buyer.extra)));
-    return { who: buyer.who, core, extra, points: core.reduce((n, m) => n + strength(m), 0) };
-  }).sort((a, b) => b.points - a.points || b.extra.length - a.extra.length);
+  const sums = new Map<string, { value: number; mods: Mod[] }>();
+  for (const mod of mods) mod.stats.forEach((stat, i) => {
+    const known = sums.get(stat) ?? { value: 0, mods: [] };
+    sums.set(stat, { value: known.value + mod.values[i], mods: [...known.mods, mod] });
+  });
 
-  const all = [...best.core, ...best.extra];
-  // Un atributo completa un objeto bueno, pero no lo hace bueno.
-  const solid = all.filter((m) => !gives(m, ATTRIBUTES));
-  const level = missing ? "cheap"
-    : best.points >= 4 && solid.length >= 3 ? "high"
-    : (best.points >= 2 && solid.length >= 2) || solid.filter((m) => strength(m) === 2).length >= 3 ? "look"
-    : "cheap";
-  return { level, who: best.who, search: all.slice(0, 3), also: all.slice(3), rest: mods.filter((m) => !all.includes(m)), missing };
+  const keys = new Map<string, Key>();
+  const addTo = (traits: string[], share: number, signals: number, from: Mod[]) => {
+    const id = traits.join();
+    const key = keys.get(id) ?? { traits, share: 0, signals: 0, mods: [] };
+    keys.set(id, { traits, share: Math.max(key.share, share), signals: key.signals + signals, mods: [...key.mods, ...from] });
+  };
+
+  let skills = false;
+  let resistance = 0, defence = 0;
+  const resistanceMods: Mod[] = [], defenceMods: Mod[] = [], defenceStats: string[] = [];
+  for (const [stat, { value, mods: from }] of sums) {
+    if (isIgnored(stat, itemClass) || value <= 0) continue;
+    const elements = elementsIn(stat);
+    if (elements) {
+      resistance += elements * value;
+      resistanceMods.push(...from);
+      if (stat.includes("Chaos")) addTo([CHAOS], shareOf(itemClass, CHAOS, value), value >= SIGNAL * (MAXIMA[itemClass][CHAOS] ?? Infinity) ? 1 : 0, from);
+    } else if (isArmour(itemClass) && DEFENCE.test(stat)) {
+      defence += value;
+      defenceMods.push(...from);
+      defenceStats.push(stat);
+    } else if (SKILLS.test(stat) && itemClass !== "Jewels") {
+      const enough = skillsAreEnough(itemClass, stat, value);
+      skills ||= enough;
+      // Primero los niveles: son lo que más sube el precio.
+      addTo([stat], enough ? Infinity : shareOf(itemClass, stat, value), enough ? 1 : 0, from);
+    } else {
+      const share = shareOf(itemClass, stat, value);
+      const signal = stat === SPEED ? value >= 30 : share >= SIGNAL;
+      addTo(totalsWith(stat, rare) ?? [stat], share, signal ? 1 : 0, from);
+    }
+  }
+  if (resistance > 0) addTo([RESISTANCE], resistance / 100, resistance >= 90 ? 2 : resistance >= 60 ? 1 : 0, resistanceMods);
+  const totals = defencesOf(rare);
+  if (defence > 0) addTo(totals.length ? totals : defenceStats, defence * SIGNAL / 100, defence >= 100 ? 1 : 0, defenceMods);
+
+  const sorted = [...keys.values()].sort((a, b) => Math.sign(b.signals) - Math.sign(a.signals) || (a.share === b.share ? 0 : b.share - a.share));
+  // Con menos de dos señales se completa con lo mejor que haya: con una sola clave sale de todo.
+  const search = sorted.filter((k, i) => i < (k.signals ? KEYS : 2));
+  const also = sorted.filter((k) => k.signals && !search.includes(k));
+  const signals = sorted.reduce((n, k) => n + k.signals, 0);
+  const used = new Set([...search, ...also].flatMap((k) => k.mods));
+  return {
+    level: itemClass === "Jewels" ? null : skills || signals >= 3 ? "high" : signals === 2 ? "look" : "none",
+    signals, skills, search, also,
+    rest: mods.filter((m) => !used.has(m)),
+  };
 }

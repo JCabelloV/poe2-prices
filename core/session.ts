@@ -33,13 +33,13 @@ export type Report = {
 export const REASONS: Reason[] = ["coin", "source-down", "unreadable", "unidentified", "other-base", "not-listed", "no-details", "no-rules", "magic"];
 
 export type Reviewed = { rare: Rare; copies: number; verdict: Verdict };
-const LEVELS = ["high", "look", "cheap"];
+const LEVELS = ["high", "look", null, "none"];
 
 /** Tus raros, sin los anuncios. No depende de los precios. De más a menos prometedor. */
 export function reviewRares(session: Session): Reviewed[] {
   const rares = new Map<string, Reviewed>();
   for (const r of session) {
-    const verdict = r.kind === "rare" && !r.ask ? judge(r.itemClass, r.mods) : null;
+    const verdict = r.kind === "rare" && !r.ask ? judge(r) : null;
     if (r.kind !== "rare" || !verdict) continue;
     const key = JSON.stringify(r);
     rares.set(key, { rare: r, copies: (rares.get(key)?.copies ?? 0) + 1, verdict });
@@ -63,7 +63,7 @@ export function valueSession(session: Session, book: PriceBook): Report {
       continue;
     }
     if (r.kind === "rare") {
-      if (!r.ask && !judge(r.itemClass, r.mods)) setAside("no-rules", `${r.name} (${r.base})`);
+      if (!r.ask && !judge(r)) setAside("no-rules", `${r.name} (${r.base})`);
       continue;
     }
     const key = r.kind === "unique" ? uniqueKey(r.name, r.base) : stackKey(r.name);

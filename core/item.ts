@@ -4,7 +4,6 @@ export type Unpriceable = "magic" | "unidentified" | "unreadable" | "no-details"
 
 /** Prefijo o sufijo de un raro. */
 export type Mod = {
-  tier: number | null; // 1 es el mejor; null si el juego no lo dice, como en los de esencia
   stats: string[]; // una por línea, con "#" en lugar de cada número
   values: number[]; // la media de los números de cada línea
   text: string; // lo que se enseña: sin rangos ni marcas
@@ -16,7 +15,6 @@ export type Rare = {
   base: string;
   itemClass: string;
   mods: Mod[];
-  detailed: boolean; // false si se copió sin niveles: sirve para comparar, no para juzgar
   totals: Partial<Record<"physicalDps" | "elementalDps" | "armour" | "evasion" | "energyShield", number>>;
   ask: Ask | null; // precio pedido: si lo tiene, es un anuncio
 };
@@ -49,7 +47,7 @@ export function parseItem(raw: string): Reading | null {
     if (!base || lines.includes("Unidentified")) return { kind: "unpriceable", reason: "unidentified", label: base ?? name };
     const mods = readMods(lines);
     if (!mods.length) return { kind: "unpriceable", reason: "no-details", label: name };
-    return { kind: "rare", name, base, itemClass: lines[0].slice("Item Class: ".length), mods, detailed: isDetailed(lines), totals: readTotals(lines), ask: readAsk(lines) };
+    return { kind: "rare", name, base, itemClass: lines[0].slice("Item Class: ".length), mods, totals: readTotals(lines), ask: readAsk(lines) };
   }
   if (rarity === "Unique") {
     return base && !lines.includes("Unidentified") ? { kind: "unique", name, base } : { kind: "unpriceable", reason: "unidentified", label: base ?? name };
@@ -96,8 +94,8 @@ function readMods(lines: string[]): Mod[] {
   let open: Mod | null = null;
   for (const line of lines) {
     if (line.startsWith("{ ") || line === SEPARATOR) {
-      const affix = line.match(/^\{ (?:\w+ )?(?:Prefix|Suffix) Modifier\b(?:.*\(Tier: (\d+)\))?/);
-      open = affix && { tier: affix[1] ? Number(affix[1]) : null, stats: [], values: [], text: "" };
+      const affix = /^\{ (?:\w+ )?(?:Prefix|Suffix) Modifier\b/.test(line);
+      open = affix ? { stats: [], values: [], text: "" } : null;
       if (open) mods.push(open);
     } else if (open && line) addStat(open, line);
   }
@@ -113,7 +111,7 @@ function readPlainMods(lines: string[]): Mod[] {
   for (const line of lines.slice(start + 1)) {
     if (line === SEPARATOR && mods.length) break;
     if (!line || line === SEPARATOR || NOT_AFFIX.test(line)) continue;
-    const mod: Mod = { tier: null, stats: [], values: [], text: "" };
+    const mod: Mod = { stats: [], values: [], text: "" };
     addStat(mod, line);
     mods.push(mod);
   }

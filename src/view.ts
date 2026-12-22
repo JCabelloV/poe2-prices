@@ -72,7 +72,7 @@ function renderTotal({ session, book, loading, unit }: Screen, report: Report | 
 
 let shown = 0;
 
-function renderLast({ session, book, loading, market, unit }: Screen) {
+function renderLast({ session, book, loading, market, unit, now }: Screen) {
   const last = session.at(-1);
   const report = last && book && valueSession([last], book);
   const line = report?.lines[0];
@@ -84,13 +84,13 @@ function renderLast({ session, book, loading, market, unit }: Screen) {
   const value = () => {
     if (!last) return "";
     if (listing) return asked ? `piden ${say.money(moneyOf(asked, book), unit)}` : "sin precio";
-    if (own) return price ? say.money(moneyOf(price.quick, book), unit) : say.noPriceText;
+    if (price) return say.priceText(price, book, unit);
     if (line) return say.money(line.value, unit);
     return group || !loading ? "sin precio" : "cargando…";
   };
   const note = () => {
     if (listing) return say.listingText(asked !== null, market.filter((l) => l.itemClass === listing.itemClass).length);
-    if (own) return price ? say.estimateText(price) : say.howToPriceText;
+    if (own && price) return say.estimateNotes(price, own.rare, book, unit, now)[0];
     if (group) return say.reasonText[group.reason];
     return (line?.doubts ?? []).map((d) => say.doubtText(d, book!, unit)).join(". ");
   };
@@ -142,21 +142,17 @@ function lineItem(line: Line, { book, unit }: Screen): HTMLElement {
   return item;
 }
 
-function rareItem({ rare, copies, verdict }: Reviewed, { market, book, unit }: Screen): HTMLElement {
+function rareItem({ rare, copies, verdict }: Reviewed, { market, book, unit, now }: Screen): HTMLElement {
   const item = el("li");
   const row = el("p", "row");
   const price = estimate(rare, market, book);
-  const money = (div: number) => moneyOf(div, book);
-  row.append(itemName(say.withBase(rare.name, rare.base)), " ",
-    price ? el("span", "value", say.money(money(price.quick), unit)) : el("span", "value pending", say.noPriceText));
-  item.append(row);
-  if (price) {
-    item.append(el("p", "ask", say.estimateText(price)), el("p", "quiet", say.askedText(money(price.low), money(price.high), price.matches.length, unit)), list(price.matches.slice(0, 3).map((m) => say.matchText(m.listing.name, money(m.div), m.similarity, unit))));
-  } else item.append(el("p", "ask", say.howToPriceText));
-  if (verdict.search.length) item.append(el("p", "ask", "Marca solo esto en el buscador:"), list(verdict.search.map(say.modText)));
-  if (verdict.also.length) item.append(el("p", "quiet", `También ayuda: ${say.modsText(verdict.also)}`));
-  if (verdict.rest.length) item.append(el("p", "quiet", `No suma: ${say.modsText(verdict.rest)}`));
-  item.append(el("p", "quiet", [say.verdictText(verdict, rare.detailed), say.copiesText(copies)].filter(Boolean).join(". ")));
+  row.append(itemName(say.withBase(rare.name, rare.base)), " ", el("span", price.kind === "none" ? "value pending" : "value", say.priceText(price, book, unit)));
+  item.append(row, el("p", "ask", [say.verdictText(verdict), say.copiesText(copies)].filter(Boolean).join(". ")));
+  item.append(...say.estimateNotes(price, rare, book, unit, now).map((note) => el("p", "ask", note)));
+  if (book && price.matches.length) item.append(list(price.matches.slice(0, 5).map((m) => say.matchText(m, book, unit))));
+  if (verdict.search.length) item.append(el("p", "ask", "Marca solo esto en el buscador:"), list(verdict.search.map((k) => say.keyText(k, rare))));
+  if (verdict.also.length) item.append(el("p", "quiet", `También suma: ${say.keysText(verdict.also, rare)}`));
+  if (verdict.rest.length) item.append(el("p", "quiet", `No cuenta: ${say.modsText(verdict.rest)}`));
   return item;
 }
 

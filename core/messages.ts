@@ -2,10 +2,10 @@
 import { STACK_TYPES, UNIQUE_TYPES, type PriceBook, type SourceType } from "./book.ts";
 import type { Problem } from "./cached.ts";
 import type { Doubt } from "./doubts.ts";
-import { USE, type Estimate } from "./compare.ts";
-import type { Mod, Reading } from "./item.ts";
+import { atLeast, isStale, type Estimate, type Match } from "./compare.ts";
+import type { Mod, Rare, Reading } from "./item.ts";
 import { moneyOf, type Money, type Reason } from "./session.ts";
-import type { Verdict } from "./wanted.ts";
+import { RESISTANCE, traitsOf, type Key, type Verdict } from "./wanted.ts";
 
 const num = (n: number, digits: number) => n.toLocaleString("es-ES", { maximumFractionDigits: digits });
 
@@ -48,13 +48,12 @@ export function readingText(r: Reading): string {
   }
 }
 
-export function verdictText(v: Verdict, detailed: boolean): string {
-  if (!detailed) return "Copiado sin niveles: con Ctrl+Alt+C te diré mejor qué marcar";
-  if (v.missing) return "Sin velocidad de movimiento alta, casi nadie compra unas botas";
+export function verdictText(v: Verdict): string {
   switch (v.level) {
-    case "high": return `Varios modificadores buenos para ${v.who}`;
-    case "look": return `Tiene algo útil para ${v.who}`;
-    case "cheap": return "No reconozco modificadores muy buscados";
+    case "high": return v.skills ? "Búscale precio: trae buenos niveles de habilidades" : `Búscale precio: tiene ${v.signals} señales de valor`;
+    case "look": return "Compruébalo: tiene 2 señales de valor";
+    case "none": return "No veo señales de valor, pero se me escapan objetos buenos";
+    case null: return "Las joyas solo sé compararlas con anuncios";
   }
 }
 
@@ -64,21 +63,55 @@ export function rangeText(low: Money, high: Money, unit: Unit): string {
   const [a, b] = [money(low, same), money(high, same)];
   return a === b ? `unos ${a}` : `${a.split(" ")[0]} a ${b}`;
 }
-export const noPriceText = "copia anuncios";
-export const howToPriceText = "Para tener un precio, copia con Ctrl+Alt+C un anuncio parecido del mercado del juego. Con 10 acierta más";
-export function estimateText({ rival, matches }: Estimate): string {
-  const why = rival ? `Para vender pronto: ${rival.listing.name} es igual o mejor y pide eso` : "Para vender pronto";
-  return matches[0].similarity < 0.4 ? `${why}. Ningún anuncio se parece mucho al tuyo` : why;
+
+/** Lo que se ve junto al nombre. */
+export function priceText(e: Estimate, book: PriceBook | null, unit: Unit): string {
+  const show = (div: number) => money(moneyOf(div, book!), unit);
+  switch (e.kind) {
+    case "none": return e.seen ? "sin comparables" : "copia anuncios";
+    case "about": return `alrededor de ${show(e.div)}`;
+    case "at-most": return `como mucho ${show(e.div)}`;
+    case "range": return rangeText(moneyOf(e.low, book!), moneyOf(e.high, book!), unit);
+    case "price": return show(e.div);
+  }
 }
-export function askedText(low: Money, high: Money, count: number, unit: Unit): string {
-  const more = count < 5 ? ". Aún poco fiable: copia al menos 5" : count < USE ? ". Copia más para afinar" : "";
-  return `Rango probable: ${rangeText(low, high, unit)}, según ${count === 1 ? "1 anuncio" : `${count} anuncios`}${more}`;
+
+const many = (n: number) => (n === 1 ? "1 anuncio" : `${n} anuncios`);
+/** De dónde sale el precio y qué falta. Lo primero, lo que puede cambiar la decisión. */
+export function estimateNotes(e: Estimate, mine: Rare, book: PriceBook | null, unit: Unit, now: number): string[] {
+  const show = (div: number) => money(moneyOf(div, book!), unit);
+  const notes: string[] = [];
+  if (e.kind === "none") {
+    return [e.seen
+      ? `${e.seen === 1 ? "El anuncio copiado de este tipo es peor" : `Los ${e.seen} anuncios copiados de este tipo son peores`} que el tuyo en lo importante: no sirve${e.seen === 1 ? "" : "n"} para ponerle precio`
+      : "Para tener un precio, busca lo de abajo en el mercado y copia los 10 primeros resultados sin saltarte ninguno"];
+  }
+  if (e.kind === "price") {
+    if (e.below.length) notes.push(`Ojo: hay ${e.below.length === 1 ? "uno parecido" : `${e.below.length} parecidos`} desde ${show(e.below[0].div)}. Si se puede comprar, compite con el tuyo; si el vendedor no responde, no cuenta`);
+    notes.push(`Tres vendedores coinciden: ${rangeText(moneyOf(e.div, book!), moneyOf(e.high, book!), unit)}`);
+    if (e.plus) notes.push(`El tuyo tiene además ${keyText(e.plus, mine)}: empieza por la parte alta`);
+  } else if (e.kind === "range") notes.push(`Los precios de ${many(e.matches.length)} no coinciden: solo puedo dar un rango`);
+  else if (e.kind === "at-most") notes.push("Hay uno igual o mejor que pide eso. Copia al menos 3 parecidos para tener un precio");
+  else notes.push(`Muy poco fiable: solo ${many(e.matches.length)} parecido${e.matches.length === 1 ? "" : "s"}. Copia al menos 3`);
+  if (e.matches.some((m) => isStale(m.listing, now))) notes.push("Hay anuncios de hace más de un día: vuelve a copiarlos, los precios cambian rápido");
+  return notes;
 }
-export const matchText = (name: string, price: Money, similarity: number, unit: Unit) => `${name}: ${money(price, unit)}, ${num(similarity * 100, 0)} % parecido`;
+export const matchText = (m: Match, book: PriceBook, unit: Unit) => `${m.listing.name}: ${money(moneyOf(m.div, book), unit)}, ${m.better ? "igual o mejor" : "parecido"}`;
 export const listingText = (known: boolean, saved: number) => (known ? `Anuncio guardado para comparar. Llevas ${saved} de este tipo` : "Anuncio en una moneda que no sé convertir, o sin precios cargados: no cuenta por ahora");
 
-export const modText = (m: Mod) => (m.tier === null ? m.text : `${m.text} (nivel ${m.tier})`);
-export const modsText = (mods: Mod[]) => mods.map(modText).join("; ");
+
+const TRAITS: Record<string, string> = {
+  physicalDps: "daño físico por segundo", elementalDps: "daño elemental por segundo",
+  armour: "armadura", evasion: "evasión", energyShield: "escudo de energía",
+  [RESISTANCE]: "resistencias elementales, sumadas",
+};
+/** Una clave tal como se marca en el buscador, con su mínimo. */
+export function keyText(key: Key, rare: Rare): string {
+  const own = traitsOf(rare);
+  return key.traits.map((t) => `${TRAITS[t] ?? t}: ${t.includes("# to #") ? "media" : "mínimo"} ${num(atLeast(own.get(t) ?? 0), 1)}`).join(" y ");
+}
+export const keysText = (keys: Key[], rare: Rare) => keys.map((k) => keyText(k, rare)).join("; ");
+export const modsText = (mods: Mod[]) => mods.map((m) => m.text).join("; ");
 
 export function doubtText(d: Doubt, book: PriceBook, unit: Unit = "auto"): string {
   switch (d.kind) {

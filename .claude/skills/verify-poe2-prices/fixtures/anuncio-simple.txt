@@ -5,9 +5,10 @@ Base Inventada
 --------
 Item Level: 80
 --------
-+155 to maximum Life
++131 to maximum Life
 35% increased Movement Speed
 +32% to Fire Resistance
++40% to Cold Resistance
 +94 to Stun Threshold
 --------
-Note: ~b/o 2 divine
+Note: ~b/o 2.2 divine

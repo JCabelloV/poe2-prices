@@ -5,7 +5,7 @@ import { loadBook, type SourceType } from "./book.ts";
 import type { Resource } from "./cached.ts";
 import { estimate, forget, remember, type Listing } from "./compare.ts";
 import { loadLeagues } from "./leagues.ts";
-import { money, rangeText } from "./messages.ts";
+import { estimateNotes, keyText, money, rangeText } from "./messages.ts";
 import { add, EMPTY, reviewRares, valueSession } from "./session.ts";
 
 const HOUR = 3_600_000;
@@ -143,35 +143,35 @@ test("una liga que cotiza en exalted se valora igual que una en divine", async (
 });
 
 const rare = (itemClass: string, ...mods: string[]) => `Item Class: ${itemClass}\nRarity: Rare\nDoom Song\nBase\n--------\nItem Level: 80\n--------\n{ Implicit Modifier — Life }\n+30(20-30) to maximum Life\n--------\n${mods.join("\n")}`;
-const LIFE = '{ Prefix Modifier "Fecund" (Tier: 1) — Life }\n+161(150-174) to maximum Life';
-const FAST = '{ Suffix Modifier "of Speed" (Tier: 1) — Speed }\n35% increased Movement Speed';
-const FIRE = (tier: number) => `{ Desecrated Suffix Modifier "of the Volcano" (Tier: ${tier}) — Fire, Resistance }\n+32(31-35)% to Fire Resistance (desecrated)`;
+const LIFE = '{ Prefix Modifier "Fecund" (Tier: 1) — Life }\n+125(120-139) to maximum Life';
+const FAST = '{ Prefix Modifier "x" (Tier: 1) — Speed }\n35% increased Movement Speed';
+const FIRE = (value: number) => `{ Desecrated Suffix Modifier "of the Volcano" (Tier: 3) — Fire, Resistance }\n+${value}(31-45)% to Fire Resistance (desecrated)`;
+const COLD = '{ Suffix Modifier "x" (Tier: 2) }\n+40(36-40)% to Cold Resistance';
+const mods = (...texts: string[]) => texts.map((text) => `{ Prefix Modifier "x" (Tier: 3) }\n${text}`);
 const review = (raw: string) => reviewRares(session(raw))[0].verdict;
+const level = (itemClass: string, ...texts: string[]) => review(rare(itemClass, ...mods(...texts))).level;
 
-test("raros: tres modificadores buenos para el mismo comprador prometen, y se dice cuáles buscar", () => {
-  const v = review(rare("Boots", FIRE(3), LIFE, FAST));
+test("raros: vida, velocidad y resistencias sumadas son tres señales, y se dice qué marcar", () => {
+  const item = session(rare("Boots", FIRE(32), LIFE, COLD, FAST))[0];
+  assert.ok(item.kind === "rare");
+  const v = reviewRares([item])[0].verdict;
   assert.equal(v.level, "high");
-  assert.deepEqual(v.search.map((m) => m.text), ["+161 to maximum Life", "35% increased Movement Speed", "+32% to Fire Resistance"]);
+  assert.deepEqual(v.search.map((k) => keyText(k, item)).sort(), ["# to maximum Life: mínimo 113", "#% increased Movement Speed: mínimo 32", "resistencias elementales, sumadas: mínimo 65"]);
 });
 
-test("raros: ni las botas lentas, ni los niveles bajos, ni lo que sirve a compradores distintos", () => {
-  assert.equal(review(rare("Boots", LIFE, FIRE(1))).missing, "#% increased Movement Speed");
-  assert.equal(review(rare("Belts", LIFE.replace("Tier: 1", "Tier: 8"), FIRE(7))).level, "cheap");
-  const fire = '{ Prefix Modifier "a" (Tier: 1) }\n90(80-90)% increased Fire Damage';
-  const cold = '{ Prefix Modifier "b" (Tier: 1) }\n90(80-90)% increased Cold Damage';
-  assert.equal(review(rare("Wands", fire, cold)).level, "cheap");
+test("raros: los niveles de habilidades bastan solos, y dos señales piden comprobarlo", () => {
+  assert.equal(level("Amulets", "+1 to Level of all Melee Skills"), "high");
+  assert.equal(level("Wands", "+3 to Level of all Fire Spell Skills"), "high");
+  assert.equal(level("Wands", "+1 to Level of all Fire Spell Skills"), "none");
+  assert.equal(level("Boots", "+130 to maximum Life", "35% increased Movement Speed"), "look");
+  assert.equal(level("Boots", "+20 to maximum Life", "+30 to Strength", "+90 to Stun Threshold"), "none");
 });
 
-// Precios dichos por un jugador el 2026-12-22 (1 divine = 28 chaos = 303 exalted).
-test("raros con precio conocido: el orden de los veredictos sigue al de los precios", () => {
-  const mods = (...list: [number, string][]) => list.map(([tier, text]) => `{ Prefix Modifier "x" (Tier: ${tier}) }\n${text}`);
-  const mace = review(rare("One Hand Maces", ...mods([2, "+3 to Level of all Melee Skills"], [4, "118% increased Physical Damage"], [4, "Adds 5 to 103 Lightning Damage"],
-    [5, "Adds 22 to 37 Cold Damage"], [1, "Leeches 8.21% of Physical Damage as Mana"], [5, "Gain 12 Mana per enemy killed"])));
-  const chest = review(rare("Body Armours", ...mods([2, "+125 to Evasion Rating\n+42 to maximum Energy Shield"], [2, "97% increased Evasion and Energy Shield"],
-    [3, "+27 to Dexterity"], [3, "60 to 63 Physical Thorns damage"], [6, "9.3 Life Regeneration per second"], [8, "+7% to Cold Resistance"])));
-  const gloves = review(rare("Gloves", ...mods([4, "25% increased Evasion and Energy Shield\n+22 to maximum Life"], [4, "+29% to Cold Resistance"],
-    [7, "Adds 7 to 13 Fire damage to Attacks"], [5, "+62 to maximum Mana"], [1, "Gain 5 Life per Enemy Hit with Attacks"], [2, "Leech 7.71% of Physical Attack Damage as Mana"])));
-  assert.deepEqual([mace.level, chest.level, gloves.level], ["high", "look", "cheap"]); // 3 divine, 5 chaos, 1 chaos
+test("raros: reglas de la versión 1.0", () => {
+  assert.equal(level("Wands", "55% more Spell Damage", "28% increased Cast Speed", "70% increased Critical Hit Chance for Spells"), "high");
+  assert.equal(level("Bows", "170% increased Physical Damage", "60% increased Critical Hit Chance", "18% increased Attack Speed"), "high");
+  for (const type of ["Crest Shields", "Tower Shields", "Traps"]) assert.equal(level(type, "+1 to Strength"), "none");
+  assert.equal(level("Jewels", "10% increased Attack Damage"), null);
 });
 
 test("una moneda de Prospero no se esconde entre los mágicos", async () => {
@@ -189,42 +189,69 @@ test("raros: sin detalle, sin identificar o sin reglas se dice por qué, y sin p
 });
 
 // Un cinturón con esa vida y, si es un anuncio, su precio.
-const belt = (life: number, note = "", name = `Cinto ${life}`) => {
-  const raw = rare("Belts", `{ Prefix Modifier "x" (Tier: 3) }\n+${life}(1-200) to maximum Life`, FIRE(3)).replace("Doom Song", name);
+const belt = (life: number, note = "", name = `Cinto ${life} ${note}`, ...more: string[]) => {
+  const raw = rare("Belts", ...mods(`+${life}(1-200) to maximum Life`), FIRE(32), ...more).replace("Doom Song", name);
   const r = session(note ? `${raw}\n--------\nNote: ${note}` : raw)[0];
   assert.ok(r.kind === "rare");
   return r;
 };
 const market = (...listings: ReturnType<typeof belt>[]) => listings.reduce<Listing[]>((m, l) => remember(m, l, 0), []);
+const asking = (...divines: number[]) => market(...divines.map((d, i) => belt(95, `~b/o ${d} divine`, `Cinto ${i}`)));
 
-test("comparar: el precio sale de los anuncios más parecidos, en cualquier moneda", async () => {
+test("precio: el más barato de tres que coinciden, y lo que quede por debajo se avisa", async () => {
   const book = await world().load();
-  const listings = market(belt(100, "~b/o 2 divine"), belt(98, "~price 200 exalted"), belt(96, "~b/o 2 divine"), belt(95, "~b/o 2 divine"), belt(94, "~b/o 2 divine"), belt(5, "~b/o 90 divine"));
-  const e = estimate(belt(101), listings, book);
-  assert.ok(e);
-  assert.ok(e.low > 1 && e.low <= 2 && e.high >= 2 && e.high < 4, `${e.low} a ${e.high}`);
-  assert.equal(e.matches[0].listing.name, "Cinto 100");
+  const e = estimate(belt(100), asking(110, 1, 105, 95, 100), book);
+  assert.ok(e.kind === "price");
+  assert.deepEqual([e.div, e.high, e.below.map((m) => m.div)], [95, 105, [1]]);
+  const [first] = estimateNotes(e, belt(100), book, "divine", 0);
+  assert.match(first, /hay uno parecido desde 1 div/);
 });
 
-test("comparar: uno mejor y más barato marca el tope", async () => {
-  const e = estimate(belt(100), market(belt(150, "~b/o 1 divine"), belt(99, "~b/o 9 divine"), belt(98, "~b/o 9 divine"), belt(97, "~b/o 9 divine"), belt(96, "~b/o 9 divine")), await world().load());
-  assert.equal(e?.rival?.listing.name, "Cinto 150");
-  assert.equal(e.quick, 1);
-  assert.equal(e.high, 1);
+test("precio: un anuncio peor no cuenta, pida lo que pida", async () => {
+  const book = await world().load();
+  assert.deepEqual(estimate(belt(100), market(belt(50, "~b/o 3000 divine")), book), { kind: "none", seen: 1, matches: [] });
+  const e = estimate(belt(100), [...asking(2, 2, 2), ...market(belt(50, "~b/o 0.1 divine"))], book);
+  assert.deepEqual(e.kind === "price" && [e.div, e.below], [2, []]);
 });
 
-test("comparar: hay rango desde el primer anuncio, y se estrecha con más", async () => {
+test("precio: sin acuerdo solo hay rango; con uno o dos, techo si es igual o mejor", async () => {
   const book = await world().load();
-  const width = (...l: Listing[]) => { const e = estimate(belt(100), l, book)!; return e.high / e.low; };
-  const [one, two, three] = market(belt(99, "~b/o 2 divine"), belt(98, "~b/o 2 divine"), belt(97, "~b/o 2 divine"));
-  assert.ok(width(one) > width(one, two) && width(one, two) > width(one, two, three));
+  const range = estimate(belt(100), asking(5, 40, 300), book);
+  assert.deepEqual(range.kind === "range" && [range.low, range.high], [5, 300]);
+  const about = estimate(belt(100), asking(3), book);
+  assert.deepEqual(about.kind === "about" && about.div, 3);
+  const ceiling = estimate(belt(100), [...asking(3), ...market(belt(120, "~price 400 exalted"))], book);
+  assert.deepEqual(ceiling.kind === "at-most" && ceiling.div, 4);
 });
 
-test("comparar: sin anuncios, de otro tipo o en otra moneda no se inventa un precio", async () => {
+test("precio: lo bueno del tuyo que no tiene ninguno de los tres se dice", async () => {
   const book = await world().load();
-  assert.equal(estimate(belt(100), [], book), null);
-  assert.equal(estimate(belt(100), market(belt(98, "~b/o 5 mirror"), belt(97, "~b/o 1/2 divine")), book), null);
-  assert.equal(estimate({ ...belt(100), itemClass: "Rings" }, market(belt(99, "~b/o 1 divine")), book), null);
+  // Cuatro claves con señal: la búsqueda usa tres, y la vida, la más floja, queda fuera.
+  const strong = mods("+27% to Chaos Resistance", "+42% to Cold Resistance", "+44% to Lightning Resistance", "38% increased Flask Charges gained");
+  const mine = belt(130, "", "Mío", ...strong);
+  const trio = (life: number) => market(...[1, 2, 3].map((i) => belt(life, "~b/o 2 divine", `Otro ${i}`, ...strong)));
+  const e = estimate(mine, trio(20), book);
+  assert.ok(e.kind === "price" && e.plus);
+  assert.equal(keyText(e.plus, mine), "# to maximum Life: mínimo 117");
+  const same = estimate(mine, trio(130), book);
+  assert.ok(same.kind === "price" && same.plus === null);
+});
+
+test("precio: sin anuncios, de otro tipo, otra defensa u otra moneda no se inventa", async () => {
+  const book = await world().load();
+  assert.deepEqual(estimate(belt(100), [], book), { kind: "none", seen: 0, matches: [] });
+  assert.equal(estimate(belt(100), market(belt(98, "~b/o 5 mirror"), belt(97, "~b/o 1/2 divine")), book).kind, "none");
+  assert.equal(estimate({ ...belt(100), itemClass: "Rings" }, market(belt(99, "~b/o 1 divine")), book).kind, "none");
+  const gloves = (totals: object) => ({ ...belt(100, "~b/o 1 divine"), itemClass: "Gloves", totals });
+  assert.equal(estimate(gloves({ armour: 100 }), market(gloves({ evasion: 100 })), book).kind, "none");
+  assert.equal(estimate(gloves({ armour: 100 }), market(gloves({ armour: 100 })), book).kind, "at-most");
+});
+
+test("precio: se avisa si los anuncios tienen más de un día", async () => {
+  const book = await world().load();
+  const notes = (now: number) => estimateNotes(estimate(belt(100), asking(3), book), belt(100), book, "auto", now).join();
+  assert.doesNotMatch(notes(HOUR), /más de un día/);
+  assert.match(notes(25 * HOUR), /más de un día/);
 });
 
 test("moneda: la elegida se respeta, y sin saber el cambio se usa la automática", () => {
@@ -235,19 +262,19 @@ test("moneda: la elegida se respeta, y sin saber el cambio se usa la automática
 });
 
 test("anuncios: repetir actualiza el precio, caducan en una semana y no son objetos tuyos", async () => {
-  const twice = market(belt(100, "~b/o 5 divine"), belt(100, "~b/o 3 divine"));
+  const twice = market(belt(100, "~b/o 5 divine", "A"), belt(100, "~b/o 3 divine", "A"));
   assert.deepEqual(twice.map((l) => l.ask?.amount), [3]);
-  assert.deepEqual(forget(twice, belt(100)), []);
+  assert.deepEqual(forget(twice, belt(100, "", "A")), []);
   assert.equal(remember(twice, belt(90, "~b/o 1 divine"), 8 * 24 * HOUR).length, 1);
   assert.deepEqual(reviewRares([belt(100, "~b/o 5 divine")]), []);
 });
 
 test("el formato simple de Ctrl+C también sirve, y es el mismo anuncio que con detalle", async () => {
   const plain = session("Item Class: Belts\nRarity: Rare\nCinto 100\nBase\n--------\nItem Level: 80\n--------\n+30 to maximum Life (implicit)\n--------\n+100 to maximum Life\n+32% to Fire Resistance (desecrated)\n--------\nCorrupted\n--------\nNote: ~b/o 2 divine")[0];
-  assert.ok(plain.kind === "rare" && !plain.detailed);
+  assert.ok(plain.kind === "rare");
   assert.deepEqual(plain.mods.map((m) => m.text), ["+100 to maximum Life", "+32% to Fire Resistance"]);
-  assert.equal(market(belt(100, "~b/o 5 divine"), plain).length, 1);
-  assert.equal(estimate(belt(100), market(plain), await world().load())?.matches[0].similarity, 1);
+  assert.equal(market(belt(100, "~b/o 5 divine", "Cinto 100"), plain).length, 1);
+  assert.equal(estimate(belt(100), market(plain), await world().load()).matches[0].better, true);
 });
 
 test("armas y armaduras se comparan por su total, con la base incluida", () => {

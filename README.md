@@ -5,8 +5,8 @@ App de escritorio para Linux que dice cuánto vale tu inventario de Path of Exil
 - Los precios vienen de [poe.ninja](https://poe.ninja/poe2/economy) y se guardan una hora. Si la red falla, usa los últimos y lo avisa.
 - Señala los precios poco fiables y explica por qué.
 - Son precios de anuncios: no miran las tiradas de tu objeto. No valora los objetos mágicos.
-- Copia un raro tuyo con Ctrl+Alt+C y te dirá qué modificadores marcar en el buscador del juego. Son reglas escritas a mano (`core/wanted.ts`), no datos del mercado.
-- Para ponerle precio, copia con Ctrl+Alt+C uno o más anuncios parecidos del mercado del juego. La app los compara con el tuyo y da un precio para vender pronto y, debajo, el rango probable. Con menos de 5 es poco fiable; con 10 acierta más.
+- Copia un raro tuyo y te dirá si merece la pena buscarle precio y qué marcar en el buscador del juego.
+- Para ponerle precio, busca eso y copia los 10 primeros resultados sin saltarte ninguno. La app descarta los peores que el tuyo y da el precio en el que coinciden tres vendedores. Si no hay tres, da un rango, un tope o una orientación, y lo dice. El criterio y sus pruebas están en [core/CRITERIO.md](core/CRITERIO.md): aún no se ha medido con ventas reales.
 - Arriba eliges ver los precios en divine, chaos o exalted. Los anuncios se guardan una semana en tu equipo, por liga.
 - Solo mira textos con el formato de un objeto. El resto de lo que copies se descarta sin guardarlo ni registrarlo.
 

@@ -29,8 +29,9 @@ La clave de un único es nombre **y** base: The Sentry vale 0,81 ex o 228 ex seg
 | `cached.ts` | caché de 1 h y qué usar cuando algo falla | qué guarda, disco y red reales (`Resource`) |
 | `book.ts` | las 22 categorías | caché, disco y red reales |
 | `leagues.ts` | lista de ligas de poe.ninja | cuál está elegida |
-| `compare.ts` | parecido entre raros y rango de precio | portapapeles, textos |
-| `wanted.ts` | qué busca cada comprador en un raro | precios, textos |
+| `compare.ts` | qué anuncios sustituyen a un raro y qué precio dan | portapapeles, textos |
+| `wanted.ts` | señales de valor y qué marcar en el buscador | precios, textos |
+| `maxima.ts` | máximo de cada modificador por tipo de objeto, versión 1.0 | todo lo demás |
 | `session.ts` | sumar, agrupar | textos para el jugador |
 | `messages.ts` | todo el español que se muestra | reglas |
 
@@ -81,42 +82,20 @@ Hay un cuarto aviso, `more-than-market`: tienes más unidades de las que se come
 
 ## Raros
 
-No hay una fuente permitida con precios de raros de PoE2: los alijos públicos de la API de GGG son solo de PoE1 y sus términos prohíben extraer datos de la web. Por eso `judge()` da una orientación, y el precio sale solo de los anuncios que copia el propio jugador.
+No hay una fuente permitida con precios de raros de PoE2: los alijos públicos de la API de GGG son solo de PoE1 y sus términos prohíben extraer datos de la web. Por eso `judge()` solo dice si merece la pena buscarle precio, y el precio sale solo de los anuncios que copia el propio jugador.
 
-- **Por comprador.** Un raro vale por dos o tres modificadores que sirven a la misma persona. `wanted.ts` tiene una tabla de compradores por tipo de objeto, y se elige el que más aprovecha el objeto. Daño de fuego y de frío en la misma varita no se suman.
-- **Por nivel.** El juego dice el nivel de cada modificador y 1 es el mejor. Los niveles 1 y 2 dan 2 puntos; 3, 4 y los que no traen nivel, 1; el resto, 0. Solo puntúa lo principal para ese comprador. Resistencias y atributos cuentan como complemento.
-- **Veredicto.** `high` pide 4 puntos y 3 modificadores útiles sin contar atributos. `look`, 2 puntos y 2 útiles, o 3 de nivel 1 o 2. Unas botas sin velocidad de movimiento de nivel 4 o mejor son siempre `cheap`.
-- **Límites.** Los cortes se eligieron mirando 14 raros de ejemplo de Exiled Exchange 2 y solo dos traían precio. Después se corrigieron con los precios de un jugador: tres de esos raros son ahora una prueba. Siguen siendo muy pocos. No miran la base, la calidad ni el nivel de objeto. Joyas, mapas y tablillas no tienen reglas.
+La regla, sus cortes y sus pruebas están en [CRITERIO.md](CRITERIO.md). Aquí, cómo se aplica:
 
-### Precio por comparación
-
-Sirven los dos formatos del juego. Con Ctrl+Alt+C llegan los niveles, que solo hacen falta para decir qué marcar. Con Ctrl+C no llegan, y basta para comparar.
+- **`judge()` cuenta señales** con el valor de cada modificador, no con su nivel. Por eso basta Ctrl+C. Da lo mismo que la regla que se probó en la investigación en sus 152 especificaciones de guías.
+- **Una clave (`Key`) es algo que se marca en el buscador.** Junta lo que un comprador ve como una sola cosa: el daño por segundo, la defensa total o las resistencias sumadas. Una clave puede llevar varias señales.
+- **`traitsOf()` es lo que se compara.** El daño y las defensas se toman ya sumados del texto, así que cuentan la base y la calidad.
+- **`estimate()` filtra y busca el trío.** Un anuncio cuenta si llega al 90 % en cada clave de la búsqueda. En armaduras debe tener además la misma combinación de defensas.
+- **Joyas:** no tienen señales medidas, así que solo se comparan. **Waystones y tablillas** siguen sin reglas.
+- **Al salir una versión del juego** hay que regenerar `maxima.ts`: los nombres de los modificadores cambian y las reglas dejan de reconocerlos.
 
 Un raro con la línea `Note: ~b/o` es un anuncio de otro jugador; sin ella es tuyo. Si copias uno tuyo ya puesto a la venta, contará como anuncio.
 
-`estimate()` toma los 10 anuncios más parecidos de la misma clase y hace cuatro cosas:
-
-1. Mide el parecido, dando más peso a lo que busca algún comprador. En armas usa el daño por segundo total y en armaduras la defensa total, así que cuentan la base y la calidad.
-2. Corrige cada precio según cuánto sube con la calidad entre esos mismos anuncios. Con pocos corrige menos.
-3. Da el precio para vender pronto: el del 25 % más barato. Debajo, el rango entre el 15 % y el 85 %. Pesan más los anuncios más parecidos.
-4. Si algún anuncio es igual o mejor en todo, ninguno de los dos pasa de su precio.
-
-El 25 % es una decisión, no una medida. En simulación acierta más el 10 %, pero solo si se supone que casi nadie pide de menos. Con 9 guantes reales, el 10 % daba casi siempre el precio del más barato, y el riesgo es malvender.
-
-Con esos 9 guantes, ocultando el precio de cada uno, el rango contuvo 5. Su centro quedó entre la mitad y el doble en 3, y la mediana simple en 4. Dos guantes parecidos al 92 % pedían 1 chaos y 1 divine: el precio pedido depende mucho de quién vende.
-
-Se midió con 40 mercados **simulados** y 100 objetos en cada uno. La cifra es la parte de las veces que el centro del rango queda entre la mitad y el doble del precio real:
-
-| Anuncios | Esta regla | Sin corregir | Mediana de lo copiado | El rango se ensancha |
-|---|---|---|---|---|
-| 1 | 30 % | 30 % | 30 % | ×5 por cada lado |
-| 3 | 37 % | 36 % | 33 % | ×2 |
-| 5 | 41 % | 37 % | 35 % | ×1,5 |
-| 10 | 46 % | 37 % | 32 % | nada |
-
-El ensanche está elegido para que el precio real caiga dentro unas 6 de cada 10 veces, también con un solo anuncio. De 6 a 9 está interpolado. «Sin corregir» se midió con un filtro de parecido que ya no existe.
-
-Todo esto sirve para elegir entre reglas, no para saber cuánto acierta en el juego. Falta medirlo con más anuncios reales y otros tipos de objeto. Sin ningún anuncio no se da precio: sería inventarlo.
+Los anuncios se guardan una semana, pero la app avisa si alguno de los que usa tiene más de un día.
 
 ## Agrupación
 

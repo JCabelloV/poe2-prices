@@ -72,8 +72,9 @@ Capturas útiles (los índices empiezan en 0):
 | `regal-de-sobra` | casi 10 millones de Regal Orb: siempre da aviso |
 | `otra-base` | The Sentry con una base inventada |
 | `raro-bueno`, `raro-lento`, `raro-sin-reglas` | raros inventados con sus modificadores |
-| `anuncio-1` a `anuncio-5` | anuncios parecidos a `raro-bueno`, a 2 divine |
-| `anuncio-rival` | mejor que `raro-bueno` y a 1 divine |
+| `anuncio-1` a `anuncio-4` | anuncios parecidos a `raro-bueno`, a 2, 2,1, 2,4 y 5 divine |
+| `anuncio-peor` | mucho peor que `raro-bueno` y a 90 divine |
+| `anuncio-rival` | mejor que `raro-bueno` y a 0,5 divine |
 | `anuncio-simple` | otro parecido, en el formato sin niveles de Ctrl+C |
 | `moneda-prospero` | moneda mágica que puede valer mucho |
 | `privado-con-separador`, `otro-idioma` | textos con la palabra SECRETO, que no debe aparecer en ningún sitio |
