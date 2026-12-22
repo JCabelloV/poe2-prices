@@ -1,6 +1,6 @@
 # Núcleo de precios: diseño
 
-Idea central: **la sesión guarda lo que se leyó, no lo que valía**. El precio, los avisos, los grupos y el total se calculan cada vez con `valueSession(sesión, precios)`. Si los precios se refrescan o vuelve la red, todo se revalora solo. Deshacer es quitar la última lectura.
+Idea central: **la sesión guarda lo que se leyó, no lo que valía**. El precio, los avisos, los grupos y el total se calculan cada vez con `valueSession(sesión, precios)`. Si los precios se refrescan o vuelve la red, todo se revalora solo. Deshacer es volver a la sesión anterior.
 
 ```
 texto ──parseItem──> Reading ──add──> Session ─┐
@@ -27,23 +27,23 @@ La clave de un único es nombre **y** base: The Sentry vale 0,81 ex o 228 ex seg
 | `quotes.ts` | JSON de poe.ninja y su validación | caché, sesión, dudas |
 | `doubts.ts` | umbrales de duda | JSON, textos |
 | `cached.ts` | caché de 1 h y qué usar cuando algo falla | qué guarda, disco y red reales (`Resource`) |
-| `book.ts` | las 22 categorías | caché, disco y red reales (`Ports`) |
+| `book.ts` | las 22 categorías | caché, disco y red reales |
 | `leagues.ts` | lista de ligas de poe.ninja | cuál está elegida |
-| `session.ts` | sumar, agrupar, deshacer | textos para el jugador |
+| `session.ts` | sumar, agrupar | textos para el jugador |
 | `messages.ts` | todo el español que se muestra | reglas |
 
 ## API pública
 
 ```ts
-loadBook(ports: Ports): Promise<PriceBook>            // nunca rechaza
+loadBook(resourceOf: (type) => Resource): Promise<PriceBook> // nunca rechaza
 loadLeagues(resource): Promise<Loaded<League[]>>      // nunca rechaza
 add(session, raw): Session                            // la misma sesión si no es un objeto
-undo(session): Session      EMPTY: Session            // deshacer / empezar de cero
+EMPTY: Session                                        // empezar de cero
 valueSession(session, book): Report
 doubtText(d, exPerDiv)  reasonText[r]  sourceNotices(book, now) // textos
 ```
 
-`Ports` son cuatro funciones: `now`, `download`, `readCache`, `writeCache`. Un `Ports` pertenece a una liga, y quien lo crea la incluye en la URL y en la clave de caché.
+`Resource` son cuatro funciones: `now`, `download`, `readCache`, `writeCache`. `resourceOf` pertenece a una liga, y quien lo crea la incluye en la URL y en la clave de caché.
 
 ## Fiabilidad
 
@@ -109,20 +109,22 @@ Hay un cuarto aviso, `more-than-market`: tienes más unidades de las que se come
 - Cada categoría falla por separado. Los avisos se juntan por causa: sin red sale uno, no 22.
 - `parseOverview` nunca lanza, venga lo que venga de la red o del disco. Un histórico roto solo quita el aviso de subida.
 - Una línea suelta sin precio válido se descarta. Si no queda ninguna, la respuesta cuenta como rota.
+- Las ligas con poco comercio, como Standard, cotizan en exalted. `parseOverview` lo pasa a divine.
 - El cambio exalted/divine sale de Currency o, si falta, de la primera categoría cargada. Varía menos de un 1 % entre ellas.
 
 ## Encaje en Tauri 2
 
 **TypeScript (en la webview): todo este núcleo.** Son funciones puras sobre un par de miles de datos. No ganan nada en Rust, y separarlo obligaría a duplicar los tipos a ambos lados.
 
-**Rust: solo lo que toca el sistema.**
-- *Portapapeles:* lanza `wl-paste --type text --watch sh -c "cat; printf '\0'"`, corta por `\0` y emite el evento `clipboard`. Antes descarta todo texto sin `--------` o que `CLIPBOARD_STATE` marque como sensible, para que lo privado no llegue ni a la webview. No escribe el texto en ningún registro.
-- *Arranque:* `wl-paste` emite lo que ya había copiado. Rust descarta esa primera lectura.
-- *Si `wl-paste` muere:* emite `clipboard-down`, la interfaz lo dice y ofrece reiniciarlo.
-- *`download`:* un comando con `reqwest`, tiempo límite y error si no es 200. Evita depender de CORS y de permisos de red en la webview.
-- *`readCache` / `writeCache`:* JSON en el directorio de caché de la app, con escritura en temporal y renombrado.
+**Rust: solo lo que toca el sistema.** Son cuatro comandos y la ventana no tiene permiso para ningún otro.
+- *`watch_clipboard`:* lanza `wl-paste --type text --watch` y corta su salida por `\0`. Cada emisión termina con el valor de `CLIPBOARD_STATE` y el código de salida de `cat`. Rust solo deja pasar textos enteros, no sensibles, de hasta 16 KB y con una línea `--------`. Así lo privado no llega ni a la webview. No escribe el texto en ningún registro.
+- *Arranque:* si ya había texto copiado, `wl-paste` empieza emitiéndolo. Si había una imagen no emite nada, y descartar la primera emisión perdería la primera copia. Por eso Rust lee el texto antes de vigilar y descarta la primera emisión solo si es igual.
+- *Si `wl-paste` muere:* la interfaz lo dice y ofrece reiniciarlo. Una escucha nueva sustituye a la anterior, que se calla.
+- *Si la app muere:* el núcleo de Linux mata `wl-paste` (`PR_SET_PDEATHSIG`). Su hijo dura 2 s como mucho, porque lee con `timeout`.
+- *`fetch_json`:* solo descarga de `https://poe.ninja/poe2/api/economy/`, sin redirecciones, con límite de 20 s y error si no es 2xx. Evita depender de CORS y de permisos de red en la webview.
+- *`read_cache` / `write_cache`:* JSON en el directorio de caché de la app, con escritura en temporal y renombrado.
 
-**Interfaz:** guarda `session` y `book`. Vuelve a llamar a `loadBook` al arrancar, al pulsar «reintentar» y al llegar una lectura si pasó 1 h. No usa un temporizador, porque una ventana oculta puede frenarlo.
+**Interfaz:** guarda `history` y `book`. `history` es una lista de sesiones. Copiar un objeto o empezar de cero añade una, y deshacer quita la última, así que también recupera lo borrado por error. Los precios se cargan al arrancar, al cambiar de liga, al pulsar «Reintentar» y al llegar una lectura si pasó 1 h. No usa un temporizador, porque una ventana oculta puede frenarlo.
 
 **Por comprobar en el juego real** (no está en los fixtures):
 - La frase «You cannot use this item» antes del nombre. La admito porque PoE 1 la usa.
@@ -135,7 +137,7 @@ Hay un cuarto aviso, `more-than-market`: tienes más unidades de las que se come
 2. **Núcleo en Rust.** Más seguro en tipos, pero la interfaz necesita los mismos datos y aquí no hay cálculo pesado.
 3. **Nota de confianza de 0 a 100.** Un «62» no explica nada ni se puede justificar con estos datos. Un motivo con su número, sí.
 4. **Excluir lo dudoso del total**, o dar un rango. Excluir esconde valor real. Un rango exige un margen de error que poe.ninja no publica.
-5. **Clase `Session` con eventos.** Una lista inmutable y tres operaciones bastan, y se prueban sin montar nada.
+5. **Clase `Session` con eventos.** Una lista inmutable y dos operaciones bastan, y se prueban sin montar nada.
 6. **Deducir la categoría de `Item Class`** para afinar `source-down`. Añade una tabla que se rompe con cada liga, y solo mejora el texto durante un fallo parcial.
 7. **Guardar en caché los precios ya procesados.** Ocupa menos, pero cambiar un umbral obligaría a invalidarla.
 8. **Lista cerrada de cabeceras por idioma.** Solo tengo una muestra en español. La estructura sirve para todos.
