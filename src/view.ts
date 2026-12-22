@@ -4,13 +4,14 @@ import { askInDiv, estimate, type Listing } from "../core/compare.ts";
 import type { Loaded } from "../core/cached.ts";
 import type { League } from "../core/leagues.ts";
 import * as say from "../core/messages.ts";
-import { REASONS, reviewRares, valueSession, type Line, type Money, type Reason, type Report, type Reviewed, type Session, type Unpriced } from "../core/session.ts";
+import { moneyOf, REASONS, reviewRares, valueSession, type Line, type Reason, type Report, type Reviewed, type Session, type Unpriced } from "../core/session.ts";
 
 export type Screen = {
   session: Session;
   canUndo: boolean;
   book: PriceBook | null;
   market: Listing[];
+  unit: say.Unit;
   loading: boolean;
   league: string | null;
   leagues: Loaded<League[]> | null;
@@ -18,13 +19,15 @@ export type Screen = {
   now: number;
 };
 
-type Actions = { undo(): void; startOver(): void; retry(): void; listen(): void; chooseLeague(id: string): void };
+type Actions = { undo(): void; startOver(): void; retry(): void; listen(): void; chooseLeague(id: string): void; chooseUnit(unit: say.Unit): void };
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const undoButton = $<HTMLButtonElement>("undo");
 const startOverButton = $<HTMLButtonElement>("start-over");
 const retryButton = $<HTMLButtonElement>("retry");
 const leagueSelect = $<HTMLSelectElement>("league");
+const unitSelect = $<HTMLSelectElement>("unit");
+unitSelect.append(...Object.entries(say.UNITS).map(([unit, name]) => new Option(name, unit)));
 
 export function on(actions: Actions) {
   undoButton.addEventListener("click", actions.undo);
@@ -32,6 +35,7 @@ export function on(actions: Actions) {
   retryButton.addEventListener("click", actions.retry);
   $("restart-clipboard").addEventListener("click", actions.listen);
   leagueSelect.addEventListener("change", () => actions.chooseLeague(leagueSelect.value));
+  unitSelect.addEventListener("change", () => actions.chooseUnit(unitSelect.value as say.Unit));
   document.addEventListener("keydown", (e) => {
     if (!e.ctrlKey || e.shiftKey || e.altKey || e.key.toLowerCase() !== "z") return;
     e.preventDefault();
@@ -47,41 +51,54 @@ export function render(screen: Screen) {
   renderNotices(screen);
   renderLeagues(screen);
   $("empty").hidden = session.length > 0;
-  $("lines").replaceChildren(...(report?.lines ?? []).map((line) => lineItem(line, book?.exPerDiv ?? 0)));
+  $("lines").replaceChildren(...(report?.lines ?? []).map((line) => lineItem(line, screen)));
   const rares = reviewRares(session);
   $("rares").hidden = !rares.length;
   $("rare-lines").replaceChildren(...rares.map((r) => rareItem(r, screen)));
   for (const [reason, group] of groups) fillGroup(group, report?.unpriced.find((g) => g.reason === reason));
+  unitSelect.value = screen.unit;
   undoButton.disabled = !screen.canUndo;
   startOverButton.disabled = !session.length;
 }
 
-function renderTotal({ session, book, loading }: Screen, report: Report | null) {
+function renderTotal({ session, book, loading, unit }: Screen, report: Report | null) {
   const priced = report && book?.exPerDiv != null;
-  const [main, other] = priced ? say.bySize(report.total) : [loading ? "Cargando…" : "Sin precios", ""];
+  const [main, other] = priced ? say.totalText(report.total, unit) : [loading ? "Cargando…" : "Sin precios", ""];
   setText("total", main);
   setText("total-other", other);
-  setText("doubtful", priced ? say.doubtfulText(report.doubtful) : say.waitingText(session.filter((r) => r.kind !== "rare").length));
+  setText("doubtful", priced ? say.doubtfulText(report.doubtful, unit) : say.waitingText(session.filter((r) => r.kind !== "rare").length));
   $("doubtful").classList.toggle("warn", Boolean(report?.doubtful.div));
 }
 
 let shown = 0;
 
-const inBoth = (div: number, book: PriceBook | null): Money => ({ div, ex: div * (book?.exPerDiv ?? 0) });
-
-function renderLast({ session, book, loading, market }: Screen) {
+function renderLast({ session, book, loading, market, unit }: Screen) {
   const last = session.at(-1);
   const report = last && book && valueSession([last], book);
   const line = report?.lines[0];
   const group = report?.unpriced[0];
-  const verdict = last && reviewRares([last])[0]?.verdict;
+  const own = last && reviewRares([last])[0];
+  const price = own && estimate(own.rare, market, book);
   const listing = last?.kind === "rare" && last.ask ? last : null;
   const asked = listing && askInDiv(listing, book);
+  const value = () => {
+    if (!last) return "";
+    if (listing) return asked ? `piden ${say.money(moneyOf(asked, book), unit)}` : "sin precio";
+    if (own) return price ? say.rangeText(moneyOf(price.low, book), moneyOf(price.high, book), unit) : say.noPriceText;
+    if (line) return say.money(line.value, unit);
+    return group || !loading ? "sin precio" : "cargando…";
+  };
+  const note = () => {
+    if (listing) return say.listingText(asked !== null, market.filter((l) => l.itemClass === listing.itemClass).length);
+    if (own) return price ? say.estimateText(price) : say.howToPriceText;
+    if (group) return say.reasonText[group.reason];
+    return (line?.doubts ?? []).map((d) => say.doubtText(d, book!, unit)).join(". ");
+  };
   // El número cambia aunque se copie dos veces lo mismo: así se ve que la segunda también entró.
   setText("last-count", last ? `Última lectura, n.º ${session.length}` : "Última lectura");
   setText("last-name", last ? say.readingText(last) : "Todavía ninguna");
-  setText("last-value", !last ? "" : listing ? (asked ? `piden ${say.money(inBoth(asked, book))}` : "sin precio") : verdict ? say.levelText[verdict.level] : line ? say.money(line.value) : group || !loading ? "sin precio" : "cargando…");
-  setText("last-note", listing ? say.listingText(asked ? inBoth(asked, book) : null, market.filter((l) => l.itemClass === listing.itemClass).length) : verdict ? say.verdictText(verdict) : group ? say.reasonText[group.reason] : (line?.doubts ?? []).map((d) => say.doubtText(d, book?.exPerDiv ?? 0)).join(". "));
+  setText("last-value", value());
+  setText("last-note", note());
   $("last-note").classList.toggle("warn", Boolean(line));
   if (session.length > shown && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     $("last").animate([{ backgroundColor: "#3a3d47" }, {}], 700);
@@ -114,33 +131,32 @@ function renderLeagues({ league, leagues }: Screen) {
   if (league !== null) leagueSelect.value = league;
 }
 
-function lineItem(line: Line, exPerDiv: number): HTMLElement {
+function lineItem(line: Line, { book, unit }: Screen): HTMLElement {
   const item = el("li");
   const row = el("p", "row");
-  row.append(itemName(say.quantity(line.qty, say.withBase(line.name, line.base))), " ", el("span", "value", say.money(line.value)));
+  row.append(itemName(say.quantity(line.qty, say.withBase(line.name, line.base))), " ", el("span", "value", say.money(line.value, unit)));
   item.append(row);
-  const detail = [line.qty > 1 && `${say.money(line.unit)} cada uno`, say.copiesText(line.copies)].filter(Boolean).join(", ");
+  const detail = [line.qty > 1 && `${say.money(line.unit, unit)} cada uno`, say.copiesText(line.copies)].filter(Boolean).join(", ");
   if (detail) item.append(el("p", "quiet", detail));
-  item.append(...line.doubts.map((d) => el("p", "warn", say.doubtText(d, exPerDiv))));
+  item.append(...line.doubts.map((d) => el("p", "warn", say.doubtText(d, book!, unit))));
   return item;
 }
 
-function rareItem({ rare, copies, verdict }: Reviewed, { market, book }: Screen): HTMLElement {
+function rareItem({ rare, copies, verdict }: Reviewed, { market, book, unit }: Screen): HTMLElement {
   const item = el("li");
   const row = el("p", "row");
   const price = estimate(rare, market, book);
-  const money = (div: number) => inBoth(div, book);
-  const value = price.state === "ready" ? el("span", "value", say.rangeText(money(price.low), money(price.high))) : el("span", `value ${verdict.level}`, say.levelText[verdict.level]);
-  row.append(itemName(say.withBase(rare.name, rare.base)), " ", value);
-  item.append(row, el("p", "quiet", [say.verdictText(verdict), say.copiesText(copies)].filter(Boolean).join(". ")));
-  if (price.state === "ready") {
-    item.append(el("p", "ask", say.estimateText(price)), list(price.matches.slice(0, 3).map((m) => say.matchText(m.listing.name, money(m.div), m.similarity))));
-  } else {
-    if (verdict.search.length) item.append(el("p", "ask", "Marca solo esto en el buscador:"), list(verdict.search.map(say.modText)));
-    if (verdict.also.length) item.append(el("p", "quiet", `También ayuda: ${say.modsText(verdict.also)}`));
-    if (verdict.rest.length) item.append(el("p", "quiet", `No suma: ${say.modsText(verdict.rest)}`));
-    item.append(el("p", "ask", say.estimateText(price)));
-  }
+  const money = (div: number) => moneyOf(div, book);
+  row.append(itemName(say.withBase(rare.name, rare.base)), " ",
+    price ? el("span", "value", say.rangeText(money(price.low), money(price.high), unit)) : el("span", "value pending", say.noPriceText));
+  item.append(row);
+  if (price) {
+    item.append(el("p", "ask", say.estimateText(price)), list(price.matches.slice(0, 3).map((m) => say.matchText(m.listing.name, money(m.div), m.similarity, unit))));
+  } else item.append(el("p", "ask", say.howToPriceText));
+  if (verdict.search.length) item.append(el("p", "ask", "Marca solo esto en el buscador:"), list(verdict.search.map(say.modText)));
+  if (verdict.also.length) item.append(el("p", "quiet", `También ayuda: ${say.modsText(verdict.also)}`));
+  if (verdict.rest.length) item.append(el("p", "quiet", `No suma: ${say.modsText(verdict.rest)}`));
+  item.append(el("p", "quiet", [say.verdictText(verdict), say.copiesText(copies)].filter(Boolean).join(". ")));
   return item;
 }
 

@@ -1,17 +1,15 @@
 # Raros
 
-Primero la app dice si un raro promete y qué modificadores marcar en el buscador del juego. Después, con cinco o más anuncios parecidos que copia el usuario, da un rango de precio pedido.
+Con anuncios parecidos que copia el usuario, la app da un rango de precio pedido para sus raros. También dice qué modificadores marcar en el buscador del juego.
 
 ## Sub-features
 
-- `raro-veredicto` clasifica en «puede valer mucho», «merece mirarlo» o «véndelo barato».
+- `raro-precio` da un rango desde el primer anuncio, lo estrecha con más y enseña los tres más cercanos.
+- `raro-sin-anuncios` dice cómo conseguir un precio, sin inventarlo.
 - `raro-buscar` separa lo que conviene marcar de lo que no suma.
-- `raro-imprescindible` avisa de unas botas sin velocidad de movimiento.
-- `raro-sin-reglas` y `raro-sin-detalle` dicen por qué no hay veredicto.
-- `raro-precio` da un rango a partir de anuncios parecidos y enseña los tres más cercanos.
 - `raro-guardar` conserva los anuncios al cerrar la app; deshacer quita el último.
 - `raro-moneda` no esconde una moneda de Prospero entre los mágicos.
-- `raro-sin-red` funciona sin precios.
+- `raro-sin-reglas` y `raro-sin-detalle` dicen por qué no se revisa.
 
 ## How to get to it (user POV)
 
@@ -20,26 +18,22 @@ Primero la app dice si un raro promete y qué modificadores marcar en el buscado
 
 ## Driving it with drive.py
 
-Preconditions: sesión nueva y sin precios con `$V up --offline`.
+Preconditions: sesión nueva con `$V up --cache-hours 0`.
 
-- **Raro bueno.** `$V copy raro-bueno`, `$V expect 'paragraph: Gale Trail \(Base Inventada\) \| puede valer mucho'`, `$V expect 'paragraph: Varios modificadores buenos para personajes de vida y defensas'` y `$V expect 'heading: Tus raros'`.
+- **Sin anuncios.** `$V copy raro-bueno`, `$V expect 'paragraph: Gale Trail \(Base Inventada\) \| copia anuncios'`, `$V expect 'heading: Tus raros'` y `$V expect 'Para tener un precio, copia con Ctrl\+Alt\+C un anuncio'`.
 - **Qué buscar.** `$V expect 'list item: .*161 to maximum Life \(nivel 1\)'`, `$V expect 'list item: .*35% increased Movement Speed \(nivel 1\)'` y `$V expect 'No suma: \+94 to Stun Threshold \(nivel 6\)'`.
-- **No espera precio.** `$V expect 'espera precio' --absent`.
-- **Botas lentas.** `$V copy raro-lento`, `$V expect 'paragraph: Mire Track \(Base Inventada\) \| véndelo barato'` y `$V expect 'Sin velocidad de movimiento'`.
-- **Orden.** El mejor va primero aunque se copie antes o después. `test "$($V tree | grep 'list item' | grep -m1 -oE 'Gale Trail|Mire Track')" = 'Gale Trail'`.
-- **Copia repetida.** `$V copy raro-bueno` y `$V expect '2 copias'`.
-- **Prueba.** `$V proof raros/1-veredictos`.
-- **Sin veredicto.** `$V down`, `$V up --offline --cache-hours 0`, `$V copy raro-sin-reglas 20`, `$V expect 'unknown: 1 Raros de un tipo que esta app aún no sabe revisar'` y `$V expect 'unknown: 1 Raros sin detalle: cópialos con Ctrl\+Alt\+C'`.
-- **Copiar anuncios.** No se añaden a tus raros. `$V down`, `$V up --offline --cache-hours 0`, `$V copy raro-bueno`, `$V expect 'copia con Ctrl\+Alt\+C 5 anuncios parecidos'`, `$V copy anuncio-1 anuncio-2 anuncio-3 anuncio-4`, `$V expect 'paragraph: Wind Tread \(Base Inventada\) \| piden 2 div'`, `$V expect 'Llevas 4 de este tipo'` y `$V expect 'copia con Ctrl\+Alt\+C 1 anuncio parecido'`.
-- **Precio.** `$V copy anuncio-5`, `$V expect 'list item: Gale Trail \(Base Inventada\) \| .*2.* div'`, `$V expect 'Piden eso por 5 parecidos'` y `$V expect 'list item: .*Storm Road: 2 div, \d+ % parecido'`.
-- **Prueba.** `$V proof raros/2-precio`.
-- **Deshacer un anuncio.** `$V key ctrl+z` y `$V expect 'copia con Ctrl\+Alt\+C 1 anuncio parecido'`.
-- **Cerrar y abrir.** Los cuatro anuncios siguen guardados. `$V restart`, `$V copy raro-bueno` y `$V expect 'copia con Ctrl\+Alt\+C 1 anuncio parecido'`.
-- **Moneda de Prospero.** `$V copy moneda-prospero`, `$V expect 'paragraph: Puede valer muchísimo según su sufijo'`.
+- **Botas lentas.** `$V copy raro-lento` y `$V expect 'Sin velocidad de movimiento'`. Quítalas con `$V key ctrl+z` y `$V expect 'Mire Track' --absent`.
+- **Primer anuncio.** Da un rango ancho y no se añade a tus raros. `$V copy anuncio-1`, `$V expect 'paragraph: Storm Road \(Base Inventada\) \| piden 2 div'`, `$V expect 'Llevas 1 de este tipo'`, `$V expect 'list item: Gale Trail \(Base Inventada\) \| 0,4 a 10 div'` y `$V expect 'Según 1 anuncio\. Copia más'`.
+- **Cinco anuncios.** El rango se estrecha. `$V copy anuncio-2 anuncio-3 anuncio-4 anuncio-5`, `$V expect 'Según 5 anuncios'`, `$V expect 'list item: Gale Trail \(Base Inventada\) \| 1,\d+ a [23](,\d+)? div'` y `$V expect 'list item: .*Storm Road: 2 div, \d+ % parecido'`.
+- **Prueba.** `$V proof raros/1-precio`.
+- **En otra moneda.** `$V click Chaos`, `$V expect 'list item: Gale Trail \(Base Inventada\) \| [\d.,]+ a [\d.,]+ chaos'` y `$V proof raros/2-chaos`.
+- **Deshacer un anuncio.** `$V key ctrl+z` y `$V expect 'Según 4 anuncios'`.
+- **Cerrar y abrir.** Los cuatro anuncios siguen guardados. `$V restart`, `$V copy raro-bueno` y `$V expect 'Según 4 anuncios'`.
+- **Otros casos.** `$V copy raro-sin-reglas 20 moneda-prospero`, `$V expect 'paragraph: Puede valer muchísimo según su sufijo'`, `$V expect 'unknown: 1 Raros de un tipo que esta app aún no sabe revisar'` y `$V expect 'unknown: 1 Raros sin detalle: cópialos con Ctrl\+Alt\+C'`.
 
 ## Gotchas
 
-- Los fixtures son inventados, con el formato que usan las pruebas de Exiled Exchange 2. Falta comprobarlo con raros copiados por el usuario.
+- Los fixtures son inventados, con el formato que usan las pruebas de Exiled Exchange 2. Cinco anuncios reales del usuario se leen bien, pero no están guardados aquí.
 - Los anuncios de una moneda que no sea divine, exalted o chaos se guardan, pero no cuentan.
 - Las reglas de `core/wanted.ts` están escritas a mano. Esta receta prueba que se aplican, no que acierten con el mercado.
 - Las capturas 20 a 28 son raros sin modificadores: salen siempre como «sin detalle».

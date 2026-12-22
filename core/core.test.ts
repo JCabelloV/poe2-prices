@@ -5,6 +5,7 @@ import { loadBook, type SourceType } from "./book.ts";
 import type { Resource } from "./cached.ts";
 import { estimate, forget, remember, type Listing } from "./compare.ts";
 import { loadLeagues } from "./leagues.ts";
+import { money, rangeText } from "./messages.ts";
 import { add, EMPTY, reviewRares, valueSession } from "./session.ts";
 
 const HOUR = 3_600_000;
@@ -200,22 +201,36 @@ test("comparar: el precio sale de los anuncios más parecidos, en cualquier mone
   const book = await world().load();
   const listings = market(belt(100, "~b/o 2 divine"), belt(98, "~price 200 exalted"), belt(96, "~b/o 2 divine"), belt(95, "~b/o 2 divine"), belt(94, "~b/o 2 divine"), belt(5, "~b/o 90 divine"));
   const e = estimate(belt(101), listings, book);
-  assert.ok(e.state === "ready");
-  assert.ok(e.low >= 1.9 && e.high < 3, `${e.low} a ${e.high}`);
+  assert.ok(e);
+  assert.ok(e.low > 1 && e.low <= 2 && e.high >= 2 && e.high < 4, `${e.low} a ${e.high}`);
   assert.equal(e.matches[0].listing.name, "Cinto 100");
 });
 
 test("comparar: uno mejor y más barato marca el tope", async () => {
   const e = estimate(belt(100), market(belt(150, "~b/o 1 divine"), belt(99, "~b/o 9 divine"), belt(98, "~b/o 9 divine"), belt(97, "~b/o 9 divine"), belt(96, "~b/o 9 divine")), await world().load());
-  assert.ok(e.state === "ready" && e.capped);
+  assert.ok(e?.capped);
   assert.equal(e.high, 1);
 });
 
-test("comparar: con pocos, de otro tipo o en otra moneda no hay precio", async () => {
+test("comparar: hay rango desde el primer anuncio, y se estrecha con más", async () => {
   const book = await world().load();
-  const few = market(belt(100, "~b/o 1 divine"), belt(99, "~b/o 1 divine"), belt(98, "~b/o 5 mirror"), belt(97, "~b/o 1/2 divine"));
-  assert.deepEqual(estimate(belt(100), few, book), { state: "need-more", have: 2, need: 5 });
-  assert.equal(estimate({ ...belt(100), itemClass: "Rings" }, few, book).state, "need-more");
+  const width = (...l: Listing[]) => { const e = estimate(belt(100), l, book)!; return e.high / e.low; };
+  const [one, two, three] = market(belt(99, "~b/o 2 divine"), belt(98, "~b/o 2 divine"), belt(97, "~b/o 2 divine"));
+  assert.ok(width(one) > width(one, two) && width(one, two) > width(one, two, three));
+});
+
+test("comparar: sin anuncios, de otro tipo o en otra moneda no se inventa un precio", async () => {
+  const book = await world().load();
+  assert.equal(estimate(belt(100), [], book), null);
+  assert.equal(estimate(belt(100), market(belt(98, "~b/o 5 mirror"), belt(97, "~b/o 1/2 divine")), book), null);
+  assert.equal(estimate({ ...belt(100), itemClass: "Rings" }, market(belt(99, "~b/o 1 divine")), book), null);
+});
+
+test("moneda: la elegida se respeta, y sin saber el cambio se usa la automática", () => {
+  const m = { div: 0.5, ex: 150, chaos: 14 };
+  assert.deepEqual((["auto", "divine", "chaos", "exalted"] as const).map((u) => money(m, u)), ["150 ex", "0,5 div", "14 chaos", "150 ex"]);
+  assert.equal(money({ ...m, chaos: 0 }, "chaos"), "150 ex");
+  assert.equal(rangeText({ div: 0.5, ex: 150, chaos: 14 }, { div: 2, ex: 600, chaos: 56 }, "auto"), "0,5 a 2 div");
 });
 
 test("anuncios: repetir actualiza el precio, caducan en una semana y no son objetos tuyos", async () => {

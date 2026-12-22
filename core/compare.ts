@@ -1,19 +1,17 @@
 // Precio de un raro a partir de anuncios parecidos que copia el jugador. Son precios pedidos, no ventas.
 import type { Rare } from "./item.ts";
-import type { PriceBook } from "./book.ts";
-import { stackKey } from "./quotes.ts";
+import { chaosInDiv, type PriceBook } from "./book.ts";
 import { roleOf } from "./wanted.ts";
 
 /** Un raro con precio pedido y cuándo se copió. */
 export type Listing = Rare & { at: number };
 export type Match = { listing: Listing; div: number; similarity: number };
-export type Estimate =
-  | { state: "need-more"; have: number; need: number }
-  | { state: "ready"; low: number; high: number; matches: Match[]; capped: boolean }; // en divine; de más a menos parecido
+/** En divine. `matches` va de más a menos parecido y nunca está vacía. */
+export type Estimate = { low: number; high: number; matches: Match[]; capped: boolean };
 
-const NEED = 5; // con 3 no acierta más que la mediana: ver DESIGN.md
+// Con pocos anuncios el rango se ensancha por este factor, según cuántos haya: ver DESIGN.md.
+const WIDEN = [1, 5, 2.5, 2, 1.7, 1.5, 1.4, 1.3, 1.2, 1.1];
 export const USE = 10; // los más parecidos; el resto solo añade ruido
-const ALIKE = 0.2; // por debajo no se parecen en nada
 const CAUTION = 5; // cuánto cuesta fiarse de la relación entre calidad y precio
 const WEEK = 7 * 24 * 3_600_000;
 const WEIGHT = { core: 3, extra: 1, none: 0.25 };
@@ -29,27 +27,28 @@ export function askInDiv({ ask }: Rare, book: PriceBook | null): number | null {
   if (!ask || !book?.exPerDiv) return null;
   if (ask.currency === "divine") return ask.amount;
   if (ask.currency === "exalted") return ask.amount / book.exPerDiv;
-  const chaos = ask.currency === "chaos" && book.quotes.get(stackKey("Chaos Orb"));
-  return chaos ? ask.amount * chaos.div : null;
+  const chaos = ask.currency === "chaos" && chaosInDiv(book);
+  return chaos ? ask.amount * chaos : null;
 }
 
-export function estimate(mine: Rare, market: Listing[], book: PriceBook | null): Estimate {
+/** null = aún no hay ningún anuncio de ese tipo con precio conocido. */
+export function estimate(mine: Rare, market: Listing[], book: PriceBook | null): Estimate | null {
   const matches = market
     .filter((l) => l.itemClass === mine.itemClass)
     .flatMap((listing) => {
       const div = askInDiv(listing, book);
-      const similarity = likeness(mine, listing);
-      return div && similarity >= ALIKE ? [{ listing, div, similarity }] : [];
+      return div ? [{ listing, div, similarity: likeness(mine, listing) }] : [];
     })
     .sort((a, b) => b.similarity - a.similarity)
     .slice(0, USE);
-  if (matches.length < NEED) return { state: "need-more", have: matches.length, need: NEED };
+  if (!matches.length) return null;
 
   // Nadie paga más por el tuyo si hay otro igual o mejor en todo a menor precio.
   const ceiling = Math.min(...matches.filter((m) => atLeastAsGood(m.listing, mine)).map((m) => m.div));
   const prices = adjusted(mine, matches);
-  const high = quantile(prices, 0.85);
-  return { state: "ready", low: Math.min(quantile(prices, 0.15), ceiling), high: Math.min(high, ceiling), matches, capped: ceiling < high };
+  const wider = WIDEN[matches.length] ?? 1;
+  const high = quantile(prices, 0.85) * wider;
+  return { low: Math.min(quantile(prices, 0.15) / wider, ceiling), high: Math.min(high, ceiling), matches, capped: ceiling < high };
 }
 
 const LOCAL_DAMAGE = /^(#% increased (Physical Damage|Attack Speed)|Adds # to # \w+ Damage)$/;
@@ -109,7 +108,7 @@ function adjusted(mine: Rare, matches: Match[]): Priced[] {
 }
 
 type Priced = { div: number; weight: number };
-const weightOf = (m: Match) => m.similarity ** 2;
+const weightOf = (m: Match) => Math.max(m.similarity, 0.05) ** 2;
 
 /** Cuantil en el que cada anuncio pesa según su parecido. */
 function quantile(prices: Priced[], q: number): number {

@@ -3,7 +3,7 @@ import { loadBook, type PriceBook } from "../core/book.ts";
 import type { Loaded } from "../core/cached.ts";
 import { loadLeagues, type League } from "../core/leagues.ts";
 import { forget, remember, type Listing } from "../core/compare.ts";
-import type { DownReason } from "../core/messages.ts";
+import { UNITS, type DownReason, type Unit } from "../core/messages.ts";
 import { add, EMPTY, type Session } from "../core/session.ts";
 import { leaguesResource, pricesResource, readMarket, watchClipboard, writeMarket, type ClipboardEvent } from "./platform.ts";
 import { on, render } from "./view.ts";
@@ -11,12 +11,18 @@ import { on, render } from "./view.ts";
 /** Cada cuánto se revisa la caché al copiar. Solo se descarga lo que ya tenga más de una hora. */
 const RECHECK = 5 * 60_000;
 
+function savedUnit(): Unit {
+  const saved = localStorage.getItem("unit") ?? "auto";
+  return Object.hasOwn(UNITS, saved) ? (saved as Unit) : "auto";
+}
+
 const state = {
   history: [EMPTY] as Session[], // la última es la actual; deshacer quita una
   book: null as PriceBook | null, // null hasta la primera carga de esta liga
   loadedAt: 0,
   loads: new Map<string, Promise<PriceBook>>(), // cargas en curso, por liga
   league: localStorage.getItem("league"),
+  unit: savedUnit(),
   market: readMarket(localStorage.getItem("league")),
   leagues: null as Loaded<League[]> | null, // null mientras se carga la lista
   clipboardDown: null as DownReason | null, // null = escuchando
@@ -30,6 +36,7 @@ function paint() {
     canUndo: state.history.length > 1,
     book: state.book,
     market: state.market,
+    unit: state.unit,
     loading: state.leagues === null || state.loads.has(state.league ?? ""),
     league: state.league,
     leagues: state.leagues,
@@ -126,6 +133,11 @@ on({
   retry: reload,
   listen,
   chooseLeague,
+  chooseUnit(unit) {
+    state.unit = unit;
+    localStorage.setItem("unit", unit);
+    paint();
+  },
 });
 listen();
 void loadLeagueList();

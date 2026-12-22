@@ -1,6 +1,6 @@
 // Reúne las 22 categorías en un PriceBook.
 import { loadCached, type Problem, type Resource } from "./cached.ts";
-import { parseOverview, type Quote } from "./quotes.ts";
+import { stackKey, parseOverview, type Quote } from "./quotes.ts";
 
 export const STACK_TYPES = ["Currency", "Fragments", "Abyss", "UncutGems", "LineageSupportGems", "Essences", "SoulCores", "Idols", "Runes", "Ritual", "Expedition", "Delirium", "Breach", "Verisium"] as const;
 export const UNIQUE_TYPES = ["UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms", "UniqueJewels", "UniqueSanctumRelics", "UniqueTablets"] as const;
@@ -31,3 +31,5 @@ export async function loadBook(resourceOf: (type: SourceType) => Resource): Prom
     sources: loaded,
   };
 }
+
+export const chaosInDiv = (book: PriceBook): number | null => book.quotes.get(stackKey("Chaos Orb"))?.div ?? null;

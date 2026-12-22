@@ -19,7 +19,7 @@ async function show(title: string, raws: string[], at = now) {
   for (const n of sourceNotices(book, at)) console.log(`! ${n}`);
   for (const l of report.lines) {
     console.log(`${money(l.value).padStart(10)}  ${l.qty > 1 ? `${l.qty} x ` : ""}${l.name}${l.base ? ` (${l.base})` : ""}${l.copies > 1 ? `  [${l.copies} copias]` : ""}`);
-    for (const d of l.doubts) console.log(`            ! ${doubtText(d, book.exPerDiv ?? 0)}`);
+    for (const d of l.doubts) console.log(`            ! ${doubtText(d, book)}`);
   }
   for (const g of report.unpriced) {
     console.log(`${String(g.count).padStart(4)} sin precio. ${reasonText[g.reason]}`);

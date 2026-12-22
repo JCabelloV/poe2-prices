@@ -4,23 +4,36 @@ import type { Problem } from "./cached.ts";
 import type { Doubt } from "./doubts.ts";
 import { USE, type Estimate } from "./compare.ts";
 import type { Mod, Reading } from "./item.ts";
-import type { Money, Reason } from "./session.ts";
-import type { Level, Verdict } from "./wanted.ts";
+import { moneyOf, type Money, type Reason } from "./session.ts";
+import type { Verdict } from "./wanted.ts";
 
 const num = (n: number, digits: number) => n.toLocaleString("es-ES", { maximumFractionDigits: digits });
 
-export const money = (m: Money) => (m.div >= 1 ? `${num(m.div, 2)} div` : `${num(m.ex, m.ex < 10 ? 2 : 0)} ex`);
+/** La moneda que elige el jugador. "auto" usa divine desde 1 divine y exalted por debajo. */
+export type Unit = "auto" | "divine" | "chaos" | "exalted";
+export const UNITS: Record<Unit, string> = { auto: "Automática", divine: "Divine", chaos: "Chaos", exalted: "Exalted" };
+
+const fine = (n: number) => (n >= 1 || n === 0 ? num(n, n >= 100 ? 0 : n >= 10 ? 1 : 2) : n.toLocaleString("es-ES", { maximumSignificantDigits: 2 }));
+export function money(m: Money, unit: Unit = "auto"): string {
+  if (unit === "divine") return `${fine(m.div)} div`;
+  if (unit === "exalted" && (m.ex || !m.div)) return `${fine(m.ex)} ex`;
+  if (unit === "chaos" && (m.chaos || !m.div)) return `${fine(m.chaos)} chaos`;
+  return m.div >= 1 ? `${num(m.div, 2)} div` : `${num(m.ex, m.ex < 10 ? 2 : 0)} ex`;
+}
 const inDiv = (m: Money) => `${num(m.div, 3)} div`;
 const inEx = (m: Money) => `${num(m.ex, 1)} ex`;
 export const both = (m: Money) => `${inDiv(m)} = ${inEx(m)}`;
-/** Las dos monedas, primero la que se lee mejor a ese tamaño. */
-export const bySize = (m: Money): [main: string, other: string] => (m.div >= 1 ? [inDiv(m), inEx(m)] : [inEx(m), inDiv(m)]);
+/** El total y su equivalente en otra moneda. */
+export function totalText(m: Money, unit: Unit): [main: string, other: string] {
+  if (unit === "auto") return m.div >= 1 ? [inDiv(m), inEx(m)] : [inEx(m), inDiv(m)];
+  return [money(m, unit), unit === "divine" ? inEx(m) : inDiv(m)];
+}
 
 export const quantity = (qty: number, name: string) => (qty > 1 ? `${num(qty, 0)} × ${name}` : name);
 export const copiesText = (n: number) => (n > 1 ? `${n} copias` : "");
 export const withBase = (name: string, base: string | null) => (base ? `${name} (${base})` : name);
 
-export const doubtfulText = (m: Money) => (m.div ? `${money(m)} son dudosos` : "");
+export const doubtfulText = (m: Money, unit: Unit) => (m.div ? `${money(m, unit)} son dudosos` : "");
 
 export const waitingText = (n: number) => (n ? `${n} ${n === 1 ? "objeto espera" : "objetos esperan"} precio` : "");
 export const unreadableText = "Objeto que no se puede leer";
@@ -35,41 +48,41 @@ export function readingText(r: Reading): string {
   }
 }
 
-export const levelText: Record<Level, string> = { high: "puede valer mucho", look: "merece mirarlo", cheap: "véndelo barato" };
-
 export function verdictText(v: Verdict): string {
   if (v.missing) return "Sin velocidad de movimiento alta, casi nadie compra unas botas";
   switch (v.level) {
     case "high": return `Varios modificadores buenos para ${v.who}`;
     case "look": return `Tiene algo útil para ${v.who}`;
-    case "cheap": return "Pocos modificadores buenos que le sirvan a un mismo comprador";
+    case "cheap": return "No reconozco modificadores muy buscados";
   }
 }
 
-/** Rango de precio pedido, en la moneda que mejor se lea. */
-export function rangeText(low: Money, high: Money): string {
-  const [a, b] = [money(low), money(high)];
-  return a === b ? `unos ${a}` : `${a} a ${b}`;
+export function rangeText(low: Money, high: Money, unit: Unit): string {
+  // Los dos extremos, en la misma moneda: si no, "200 ex a 2 div" obliga a hacer cuentas.
+  const same = unit === "auto" ? (high.div >= 1 ? "divine" : "exalted") : unit;
+  const [a, b] = [money(low, same), money(high, same)];
+  return a === b ? `unos ${a}` : `${a.split(" ")[0]} a ${b}`;
 }
-export function estimateText(e: Estimate): string {
-  if (e.state === "need-more") {
-    const left = e.need - e.have;
-    return `Para darte un precio, copia con Ctrl+Alt+C ${left} ${left === 1 ? "anuncio parecido" : "anuncios parecidos"} del mercado`;
-  }
-  return `Piden eso por ${e.matches.length} parecidos${e.capped ? ". Uno igual o mejor marca el tope" : ""}${e.matches.length < USE ? `. Con ${USE} anuncios acierta más` : ""}`;
+export const noPriceText = "copia anuncios";
+export const howToPriceText = "Para tener un precio, copia con Ctrl+Alt+C un anuncio parecido del mercado del juego. Con 10 acierta más";
+export function estimateText({ matches, capped }: Estimate): string {
+  const n = matches.length;
+  const from = n === 1 ? "Según 1 anuncio" : `Según ${n} anuncios`;
+  const alike = matches[0].similarity < 0.4 ? ", pero ninguno se parece mucho" : "";
+  return `${from}${alike}${capped ? ". Uno igual o mejor marca el tope" : ""}${n < USE ? ". Copia más para estrechar el rango" : ""}`;
 }
-export const matchText = (name: string, price: Money, similarity: number) => `${name}: ${money(price)}, ${num(similarity * 100, 0)} % parecido`;
-export const listingText = (price: Money | null, saved: number) => (price ? `Anuncio guardado para comparar. Llevas ${saved} de este tipo` : "Anuncio en una moneda que no sé convertir, o sin precios cargados: no cuenta por ahora");
+export const matchText = (name: string, price: Money, similarity: number, unit: Unit) => `${name}: ${money(price, unit)}, ${num(similarity * 100, 0)} % parecido`;
+export const listingText = (known: boolean, saved: number) => (known ? `Anuncio guardado para comparar. Llevas ${saved} de este tipo` : "Anuncio en una moneda que no sé convertir, o sin precios cargados: no cuenta por ahora");
 
 export const modText = (m: Mod) => (m.tier === null ? m.text : `${m.text} (nivel ${m.tier})`);
 export const modsText = (mods: Mod[]) => mods.map(modText).join("; ");
 
-export function doubtText(d: Doubt, exPerDiv: number): string {
+export function doubtText(d: Doubt, book: PriceBook, unit: Unit = "auto"): string {
   switch (d.kind) {
     case "few-ads": return `solo ${d.ads} en venta: el precio lo marcan muy pocos vendedores`;
     case "few-trades": return `casi nadie lo comercia (${d.units < 1 ? "menos de 1 unidad" : `unas ${num(d.units, 0)} unidades`})`;
     case "more-than-market": return `tienes más de lo que se comercia (unas ${num(d.units, 0)} unidades): te costará venderlo todo a este precio`;
-    case "spike": return `su mínimo de la semana fueron unos ${money({ div: d.weekLowDiv, ex: d.weekLowDiv * exPerDiv })}: puede volver a bajar`;
+    case "spike": return `su mínimo de la semana fueron unos ${money(moneyOf(d.weekLowDiv, book), unit)}: puede volver a bajar`;
   }
 }
 

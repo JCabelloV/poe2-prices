@@ -126,7 +126,7 @@ def launch(session):
     time.sleep(1.5)
     wait_for(lambda: has(r"Última lectura"), 20, "ventana")
     wait_for(lambda: has(r"Última lectura") and not has(r"Cargando…"), 40, "fin de la carga de precios")
-    if leagues.exists() and not has(r"menu item: "):
+    if leagues.exists() and not has(r"menu item: (?!Automática|Divine|Chaos|Exalted)"):
         die("el selector de liga se lee vacío. Ejecuta down y up otra vez")
     if "app_path" not in session:
         wait_for(lambda: watcher(session), 5, "wl-paste de la app")

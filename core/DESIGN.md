@@ -101,14 +101,16 @@ Un raro con la línea `Note: ~b/o` es un anuncio de otro jugador; sin ella es tu
 
 Se midió con 40 mercados **simulados** y 100 objetos en cada uno. La cifra es la parte de las veces que el centro del rango queda entre la mitad y el doble del precio real:
 
-| Anuncios | Esta regla | Sin corregir | Mediana de lo copiado | Real dentro del rango |
+| Anuncios | Esta regla | Sin corregir | Mediana de lo copiado | El rango se ensancha |
 |---|---|---|---|---|
-| 3 | 38 % | 36 % | 35 % | 38 % |
-| 5 | 42 % | 37 % | 36 % | 45 % |
-| 10 | 44 % | 37 % | 31 % | 54 % |
-| 30 | 52 % | 42 % | 35 % | 66 % |
+| 1 | 30 % | 30 % | 30 % | ×5 por cada lado |
+| 3 | 37 % | 36 % | 33 % | ×2 |
+| 5 | 41 % | 37 % | 35 % | ×1,5 |
+| 10 | 46 % | 37 % | 32 % | nada |
 
-Sirve para elegir entre reglas, no para saber cuánto acierta en el juego. Por eso el mínimo es 5 y la app recomienda 10. Falta medirlo ocultando el precio de anuncios reales.
+El ensanche está elegido para que el precio real caiga dentro unas 6 de cada 10 veces, también con un solo anuncio. De 6 a 9 está interpolado. «Sin corregir» se midió con un filtro de parecido que ya no existe.
+
+Todo esto sirve para elegir entre reglas, no para saber cuánto acierta en el juego. Falta medirlo ocultando el precio de anuncios reales. Sin ningún anuncio no se da precio: sería inventarlo.
 
 ## Agrupación
 

@@ -1,5 +1,5 @@
 // La sesión guarda lecturas, no precios. valueSession() las valora con el PriceBook que haya.
-import { STACK_TYPES, type PriceBook } from "./book.ts";
+import { chaosInDiv, STACK_TYPES, type PriceBook } from "./book.ts";
 import { parseItem, type Rare, type Reading, type Unpriceable } from "./item.ts";
 import { doubtsAbout, type Doubt } from "./doubts.ts";
 import { stackKey, uniqueKey } from "./quotes.ts";
@@ -15,7 +15,11 @@ export function add(session: Session, raw: string): Session {
 }
 
 export type Reason = Unpriceable | "source-down" | "other-base" | "not-listed" | "no-rules";
-export type Money = { div: number; ex: number };
+export type Money = { div: number; ex: number; chaos: number }; // ex y chaos son 0 si no se sabe el cambio
+export function moneyOf(div: number, book: PriceBook | null): Money {
+  const chaos = book && chaosInDiv(book);
+  return { div, ex: div * (book?.exPerDiv ?? 0), chaos: chaos ? div / chaos : 0 };
+}
 export type Line = { name: string; base: string | null; copies: number; qty: number; unit: Money; value: Money; doubts: Doubt[] };
 type Aside = { label: string | null; copies: number; qty: number };
 export type Unpriced = { reason: Reason; count: number; items: Aside[] };
@@ -44,7 +48,7 @@ export function reviewRares(session: Session): Reviewed[] {
 }
 
 export function valueSession(session: Session, book: PriceBook): Report {
-  const money = (div: number): Money => ({ div, ex: div * (book.exPerDiv ?? 0) });
+  const money = (div: number) => moneyOf(div, book);
   const lines = new Map<string, Line>();
   const groups = new Map<Reason, Map<string | null, Aside>>();
   const setAside = (reason: Reason, label: string | null, qty = 1) => {
