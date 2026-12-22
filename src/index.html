@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="color-scheme" content="dark" />
+    <title>Precios de PoE2</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <h1>Total</h1>
+        <label id="league-label" hidden>Liga <select id="league"></select></label>
+      </div>
+      <p class="total"><strong id="total"></strong> <span id="total-other"></span></p>
+      <p id="doubtful" class="quiet"></p>
+
+      <section id="last" aria-live="polite" aria-atomic="true" aria-label="Última lectura">
+        <p id="last-count" class="quiet"></p>
+        <p class="row"><span id="last-name" class="name"></span> <span id="last-value" class="value"></span></p>
+        <p id="last-note" class="quiet"></p>
+      </section>
+
+      <div id="notices" role="status">
+        <div id="clipboard-down" class="notice" hidden>
+          <p id="clipboard-text"></p>
+          <button id="restart-clipboard" type="button">Reiniciar</button>
+        </div>
+        <div id="sources-down" class="notice" hidden>
+          <ul id="sources"></ul>
+          <button id="retry" type="button">Reintentar</button>
+        </div>
+      </div>
+    </header>
+
+    <main tabindex="0" aria-label="Objetos de esta sesión">
+      <p id="empty">En el juego, pon el cursor sobre un objeto y pulsa Ctrl+C: su valor se suma aquí.</p>
+      <ul id="lines"></ul>
+      <div id="unpriced"></div>
+    </main>
+
+    <footer>
+      <div class="actions">
+        <button id="undo" type="button" title="Ctrl+Z" aria-keyshortcuts="Control+Z">Deshacer</button>
+        <button id="start-over" type="button">Empezar de cero</button>
+      </div>
+      <p class="quiet">Son precios de anuncios y no miran las tiradas de tu objeto.</p>
+    </footer>
+  </body>
+</html>

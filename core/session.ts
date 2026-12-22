@@ -12,7 +12,6 @@ export function add(session: Session, raw: string): Session {
   const reading = parseItem(raw);
   return reading ? [...session, reading] : session;
 }
-export const undo = (session: Session): Session => session.slice(0, -1);
 
 export type Reason = Unpriceable | "source-down" | "other-base" | "not-listed";
 export type Money = { div: number; ex: number };
@@ -26,7 +25,7 @@ export type Report = {
   doubtful: Money; // parte de `total` que viene de líneas con dudas
 };
 
-const REASONS: Reason[] = ["source-down", "unreadable", "unidentified", "other-base", "not-listed", "rare-magic"];
+export const REASONS: Reason[] = ["source-down", "unreadable", "unidentified", "other-base", "not-listed", "rare-magic"];
 
 export function valueSession(session: Session, book: PriceBook): Report {
   const money = (div: number): Money => ({ div, ex: div * (book.exPerDiv ?? 0) });

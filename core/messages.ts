@@ -2,12 +2,35 @@
 import { STACK_TYPES, UNIQUE_TYPES, type PriceBook, type SourceType } from "./book.ts";
 import type { Problem } from "./cached.ts";
 import type { Doubt } from "./doubts.ts";
+import type { Reading } from "./item.ts";
 import type { Money, Reason } from "./session.ts";
 
 const num = (n: number, digits: number) => n.toLocaleString("es-ES", { maximumFractionDigits: digits });
 
 export const money = (m: Money) => (m.div >= 1 ? `${num(m.div, 2)} div` : `${num(m.ex, m.ex < 10 ? 2 : 0)} ex`);
-export const both = (m: Money) => `${num(m.div, 3)} div = ${num(m.ex, 1)} ex`;
+const inDiv = (m: Money) => `${num(m.div, 3)} div`;
+const inEx = (m: Money) => `${num(m.ex, 1)} ex`;
+export const both = (m: Money) => `${inDiv(m)} = ${inEx(m)}`;
+/** Las dos monedas, primero la que se lee mejor a ese tamaño. */
+export const bySize = (m: Money): [main: string, other: string] => (m.div >= 1 ? [inDiv(m), inEx(m)] : [inEx(m), inDiv(m)]);
+
+export const quantity = (qty: number, name: string) => (qty > 1 ? `${num(qty, 0)} × ${name}` : name);
+export const copiesText = (n: number) => (n > 1 ? `${n} copias` : "");
+export const withBase = (name: string, base: string | null) => (base ? `${name} (${base})` : name);
+
+export const doubtfulText = (m: Money) => (m.div ? `${money(m)} son dudosos` : "");
+
+export const waitingText = (n: number) => (n ? `${n} ${n === 1 ? "objeto espera" : "objetos esperan"} precio` : "");
+export const unreadableText = "Objeto que no se puede leer";
+
+/** Lo que se copió, aunque aún no haya precios. */
+export function readingText(r: Reading): string {
+  switch (r.kind) {
+    case "stack": return quantity(r.qty, r.name);
+    case "unique": return withBase(r.name, r.base);
+    case "unpriceable": return r.label ?? unreadableText;
+  }
+}
 
 export function doubtText(d: Doubt, exPerDiv: number): string {
   switch (d.kind) {
@@ -40,6 +63,14 @@ const typeText: Record<SourceType, string> = {
   UniqueAccessories: "accesorios únicos", UniqueFlasks: "frascos únicos", UniqueCharms: "amuletos de cinturón únicos",
   UniqueJewels: "joyas únicas", UniqueSanctumRelics: "reliquias únicas", UniqueTablets: "tablillas únicas",
 };
+
+export type DownReason = "not-installed" | "stopped";
+export const clipboardText: Record<DownReason, string> = {
+  "not-installed": "No veo lo que copias: falta el programa wl-paste. Instala wl-clipboard y reinicia la escucha",
+  stopped: "No veo lo que copias: wl-paste se ha cerrado",
+};
+
+export const leaguesText = (problem: Problem) => `${problemText[problem]}: no hay lista de ligas`;
 
 /** Un aviso por estado y causa, no uno por categoría ni por objeto. */
 export function sourceNotices(book: PriceBook, now: number): string[] {
