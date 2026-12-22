@@ -66,11 +66,13 @@ export function rangeText(low: Money, high: Money, unit: Unit): string {
 }
 export const noPriceText = "copia anuncios";
 export const howToPriceText = "Para tener un precio, copia con Ctrl+Alt+C un anuncio parecido del mercado del juego. Con 10 acierta más";
-export function estimateText({ matches, capped }: Estimate): string {
-  const n = matches.length;
-  const from = n === 1 ? "Según 1 anuncio" : `Según ${n} anuncios`;
-  const alike = matches[0].similarity < 0.4 ? ", pero ninguno se parece mucho" : "";
-  return `${from}${alike}${capped ? ". Uno igual o mejor marca el tope" : ""}${n < USE ? ". Copia más para estrechar el rango" : ""}`;
+export function estimateText({ rival, matches }: Estimate): string {
+  const why = rival ? `Para vender pronto: ${rival.listing.name} es igual o mejor y pide eso` : "Para vender pronto";
+  return matches[0].similarity < 0.4 ? `${why}. Ningún anuncio se parece mucho al tuyo` : why;
+}
+export function askedText(low: Money, high: Money, count: number, unit: Unit): string {
+  const more = count < 5 ? ". Aún poco fiable: copia al menos 5" : count < USE ? ". Copia más para afinar" : "";
+  return `Rango probable: ${rangeText(low, high, unit)}, según ${count === 1 ? "1 anuncio" : `${count} anuncios`}${more}`;
 }
 export const matchText = (name: string, price: Money, similarity: number, unit: Unit) => `${name}: ${money(price, unit)}, ${num(similarity * 100, 0)} % parecido`;
 export const listingText = (known: boolean, saved: number) => (known ? `Anuncio guardado para comparar. Llevas ${saved} de este tipo` : "Anuncio en una moneda que no sé convertir, o sin precios cargados: no cuenta por ahora");

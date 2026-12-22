@@ -6,13 +6,20 @@ import { roleOf } from "./wanted.ts";
 /** Un raro con precio pedido y cuándo se copió. */
 export type Listing = Rare & { at: number };
 export type Match = { listing: Listing; div: number; similarity: number };
-/** En divine. `matches` va de más a menos parecido y nunca está vacía. */
-export type Estimate = { low: number; high: number; matches: Match[]; capped: boolean };
+/** En divine. */
+export type Estimate = {
+  quick: number; // para vender pronto
+  low: number; // de low a high, lo que se pide por objetos así
+  high: number;
+  rival: Match | null; // el más barato que iguala o supera al tuyo, si es quien marca `quick`
+  matches: Match[]; // de más a menos parecido; nunca está vacía
+};
 
 // Con pocos anuncios el rango se ensancha por este factor, según cuántos haya: ver DESIGN.md.
 const WIDEN = [1, 5, 2.5, 2, 1.7, 1.5, 1.4, 1.3, 1.2, 1.1];
 export const USE = 10; // los más parecidos; el resto solo añade ruido
 const CAUTION = 5; // cuánto cuesta fiarse de la relación entre calidad y precio
+const QUICK = 0.25; // quien compra elige entre los baratos
 const WEEK = 7 * 24 * 3_600_000;
 const WEIGHT = { core: 3, extra: 1, none: 0.25 };
 
@@ -33,22 +40,30 @@ export function askInDiv({ ask }: Rare, book: PriceBook | null): number | null {
 
 /** null = aún no hay ningún anuncio de ese tipo con precio conocido. */
 export function estimate(mine: Rare, market: Listing[], book: PriceBook | null): Estimate | null {
-  const matches = market
+  const priced = market
     .filter((l) => l.itemClass === mine.itemClass)
     .flatMap((listing) => {
       const div = askInDiv(listing, book);
       return div ? [{ listing, div, similarity: likeness(mine, listing) }] : [];
     })
-    .sort((a, b) => b.similarity - a.similarity)
-    .slice(0, USE);
+    .sort((a, b) => b.similarity - a.similarity);
+  const matches = priced.slice(0, USE);
   if (!matches.length) return null;
 
-  // Nadie paga más por el tuyo si hay otro igual o mejor en todo a menor precio.
-  const ceiling = Math.min(...matches.filter((m) => atLeastAsGood(m.listing, mine)).map((m) => m.div));
   const prices = adjusted(mine, matches);
   const wider = WIDEN[matches.length] ?? 1;
-  const high = quantile(prices, 0.85) * wider;
-  return { low: Math.min(quantile(prices, 0.15) / wider, ceiling), high: Math.min(high, ceiling), matches, capped: ceiling < high };
+  const usual = quantile(prices, QUICK);
+  // Nadie paga más por el tuyo si hay otro igual o mejor en todo a menor precio.
+  const rival = priced.filter((m) => atLeastAsGood(m.listing, mine)).sort((a, b) => a.div - b.div)[0] ?? null;
+  const ceiling = rival?.div ?? Infinity;
+  const quick = Math.min(usual, ceiling);
+  return {
+    quick,
+    low: Math.min(quantile(prices, 0.15) / wider, quick),
+    high: Math.max(Math.min(quantile(prices, 0.85) * wider, ceiling), quick),
+    rival: ceiling <= usual ? rival : null,
+    matches,
+  };
 }
 
 const LOCAL_DAMAGE = /^(#% increased (Physical Damage|Attack Speed)|Adds # to # \w+ Damage)$/;

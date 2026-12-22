@@ -84,7 +84,7 @@ function renderLast({ session, book, loading, market, unit }: Screen) {
   const value = () => {
     if (!last) return "";
     if (listing) return asked ? `piden ${say.money(moneyOf(asked, book), unit)}` : "sin precio";
-    if (own) return price ? say.rangeText(moneyOf(price.low, book), moneyOf(price.high, book), unit) : say.noPriceText;
+    if (own) return price ? say.money(moneyOf(price.quick, book), unit) : say.noPriceText;
     if (line) return say.money(line.value, unit);
     return group || !loading ? "sin precio" : "cargando…";
   };
@@ -148,10 +148,10 @@ function rareItem({ rare, copies, verdict }: Reviewed, { market, book, unit }: S
   const price = estimate(rare, market, book);
   const money = (div: number) => moneyOf(div, book);
   row.append(itemName(say.withBase(rare.name, rare.base)), " ",
-    price ? el("span", "value", say.rangeText(money(price.low), money(price.high), unit)) : el("span", "value pending", say.noPriceText));
+    price ? el("span", "value", say.money(money(price.quick), unit)) : el("span", "value pending", say.noPriceText));
   item.append(row);
   if (price) {
-    item.append(el("p", "ask", say.estimateText(price)), list(price.matches.slice(0, 3).map((m) => say.matchText(m.listing.name, money(m.div), m.similarity, unit))));
+    item.append(el("p", "ask", say.estimateText(price)), el("p", "quiet", say.askedText(money(price.low), money(price.high), price.matches.length, unit)), list(price.matches.slice(0, 3).map((m) => say.matchText(m.listing.name, money(m.div), m.similarity, unit))));
   } else item.append(el("p", "ask", say.howToPriceText));
   if (verdict.search.length) item.append(el("p", "ask", "Marca solo esto en el buscador:"), list(verdict.search.map(say.modText)));
   if (verdict.also.length) item.append(el("p", "quiet", `También ayuda: ${say.modsText(verdict.also)}`));

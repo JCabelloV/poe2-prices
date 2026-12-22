@@ -208,7 +208,8 @@ test("comparar: el precio sale de los anuncios más parecidos, en cualquier mone
 
 test("comparar: uno mejor y más barato marca el tope", async () => {
   const e = estimate(belt(100), market(belt(150, "~b/o 1 divine"), belt(99, "~b/o 9 divine"), belt(98, "~b/o 9 divine"), belt(97, "~b/o 9 divine"), belt(96, "~b/o 9 divine")), await world().load());
-  assert.ok(e?.capped);
+  assert.equal(e?.rival?.listing.name, "Cinto 150");
+  assert.equal(e.quick, 1);
   assert.equal(e.high, 1);
 });
 

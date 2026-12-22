@@ -6,7 +6,7 @@ App de escritorio para Linux que dice cuánto vale tu inventario de Path of Exil
 - Señala los precios poco fiables y explica por qué.
 - Son precios de anuncios: no miran las tiradas de tu objeto. No valora los objetos mágicos.
 - Copia un raro tuyo con Ctrl+Alt+C y te dirá qué modificadores marcar en el buscador del juego. Son reglas escritas a mano (`core/wanted.ts`), no datos del mercado.
-- Para ponerle precio, copia con Ctrl+Alt+C uno o más anuncios parecidos del mercado del juego. La app los compara con el tuyo y da un rango de precio pedido. Con uno solo es muy ancho; con 10 acierta más.
+- Para ponerle precio, copia con Ctrl+Alt+C uno o más anuncios parecidos del mercado del juego. La app los compara con el tuyo y da un precio para vender pronto y, debajo, el rango probable. Con menos de 5 es poco fiable; con 10 acierta más.
 - Arriba eliges ver los precios en divine, chaos o exalted. Los anuncios se guardan una semana en tu equipo, por liga.
 - Solo mira textos con el formato de un objeto. El resto de lo que copies se descarta sin guardarlo ni registrarlo.
 

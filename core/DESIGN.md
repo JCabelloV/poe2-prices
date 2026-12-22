@@ -98,8 +98,12 @@ Un raro con la línea `Note: ~b/o` es un anuncio de otro jugador; sin ella es tu
 
 1. Mide el parecido, dando más peso a lo que busca algún comprador. En armas usa el daño por segundo total y en armaduras la defensa total, así que cuentan la base y la calidad.
 2. Corrige cada precio según cuánto sube con la calidad entre esos mismos anuncios. Con pocos corrige menos.
-3. Da el rango entre el 15 % y el 85 %, con más peso para los más parecidos.
-4. Lo limita al precio de cualquier anuncio igual o mejor en todo.
+3. Da el precio para vender pronto: el del 25 % más barato. Debajo, el rango entre el 15 % y el 85 %. Pesan más los anuncios más parecidos.
+4. Si algún anuncio es igual o mejor en todo, ninguno de los dos pasa de su precio.
+
+El 25 % es una decisión, no una medida. En simulación acierta más el 10 %, pero solo si se supone que casi nadie pide de menos. Con 9 guantes reales, el 10 % daba casi siempre el precio del más barato, y el riesgo es malvender.
+
+Con esos 9 guantes, ocultando el precio de cada uno, el rango contuvo 5. Su centro quedó entre la mitad y el doble en 3, y la mediana simple en 4. Dos guantes parecidos al 92 % pedían 1 chaos y 1 divine: el precio pedido depende mucho de quién vende.
 
 Se midió con 40 mercados **simulados** y 100 objetos en cada uno. La cifra es la parte de las veces que el centro del rango queda entre la mitad y el doble del precio real:
 
@@ -112,7 +116,7 @@ Se midió con 40 mercados **simulados** y 100 objetos en cada uno. La cifra es l
 
 El ensanche está elegido para que el precio real caiga dentro unas 6 de cada 10 veces, también con un solo anuncio. De 6 a 9 está interpolado. «Sin corregir» se midió con un filtro de parecido que ya no existe.
 
-Todo esto sirve para elegir entre reglas, no para saber cuánto acierta en el juego. Falta medirlo ocultando el precio de anuncios reales. Sin ningún anuncio no se da precio: sería inventarlo.
+Todo esto sirve para elegir entre reglas, no para saber cuánto acierta en el juego. Falta medirlo con más anuncios reales y otros tipos de objeto. Sin ningún anuncio no se da precio: sería inventarlo.
 
 ## Agrupación
 
