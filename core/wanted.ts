@@ -30,15 +30,17 @@ const ELEMENTS = [["fuego", "Fire"], ["frío", "Cold"], ["rayo", "Lightning"]] a
 
 // `local`: en armaduras y escudos, la defensa de la propia pieza es parte de lo que se paga.
 const armour = (local: string[], extra: string[] = []): Buyer[] => [
-  { who: "personajes de vida", core: [LIFE, ...local], extra: [...RESISTANCES, ...ATTRIBUTES, RARITY, ...extra] },
+  { who: "personajes de vida y defensas", core: [LIFE, ...local], extra: [...RESISTANCES, ...ATTRIBUTES, RARITY, ...extra] },
   { who: "personajes de escudo de energía", core: [...ENERGY, ...local.filter((s) => s.includes("Energy Shield"))], extra: [LIFE, ...RESISTANCES, ...ATTRIBUTES, RARITY, ...extra] },
 ];
 
 const weapon = (skills: string[], extra: string[] = []): Buyer[] => {
   const shared = ["#% increased Attack Speed", "#% to Critical Hit Chance", "#% to Critical Damage Bonus", "# to Level of all Attack Skills", ...skills];
+  const elemental = ELEMENTS.map(([, e]) => `Adds # to # ${e} Damage`);
   return [
-    { who: "daño físico", core: ["#% increased Physical Damage", "Adds # to # Physical Damage", ...shared], extra },
-    { who: "daño elemental", core: [...ELEMENTS.map(([, e]) => `Adds # to # ${e} Damage`), "#% increased Elemental Damage with Attacks", ...shared], extra },
+    // El daño elemental plano del arma también suma en cada golpe de quien busca daño físico.
+    { who: "daño físico", core: ["#% increased Physical Damage", "Adds # to # Physical Damage", ...elemental, ...shared], extra },
+    { who: "daño elemental", core: [...elemental, "#% increased Elemental Damage with Attacks", ...shared], extra },
   ];
 };
 
@@ -122,9 +124,11 @@ export function judge(itemClass: string, mods: Mod[]): Verdict | null {
   }).sort((a, b) => b.points - a.points || b.extra.length - a.extra.length);
 
   const all = [...best.core, ...best.extra];
+  // Un atributo completa un objeto bueno, pero no lo hace bueno.
+  const solid = all.filter((m) => !gives(m, ATTRIBUTES));
   const level = missing ? "cheap"
-    : best.points >= 4 && all.length >= 3 ? "high"
-    : (best.points >= 1 && all.length >= 2) || all.filter((m) => strength(m) === 2).length >= 3 ? "look"
+    : best.points >= 4 && solid.length >= 3 ? "high"
+    : (best.points >= 2 && solid.length >= 2) || solid.filter((m) => strength(m) === 2).length >= 3 ? "look"
     : "cheap";
   return { level, who: best.who, search: all.slice(0, 3), also: all.slice(3), rest: mods.filter((m) => !all.includes(m)), missing };
 }

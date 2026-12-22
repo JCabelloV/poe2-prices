@@ -160,6 +160,23 @@ test("raros: ni las botas lentas, ni los niveles bajos, ni lo que sirve a compra
   assert.equal(review(rare("Wands", fire, cold)).level, "cheap");
 });
 
+// Precios dichos por un jugador el 2026-12-22 (1 divine = 28 chaos = 303 exalted).
+test("raros con precio conocido: el orden de los veredictos sigue al de los precios", () => {
+  const mods = (...list: [number, string][]) => list.map(([tier, text]) => `{ Prefix Modifier "x" (Tier: ${tier}) }\n${text}`);
+  const mace = review(rare("One Hand Maces", ...mods([2, "+3 to Level of all Melee Skills"], [4, "118% increased Physical Damage"], [4, "Adds 5 to 103 Lightning Damage"],
+    [5, "Adds 22 to 37 Cold Damage"], [1, "Leeches 8.21% of Physical Damage as Mana"], [5, "Gain 12 Mana per enemy killed"])));
+  const chest = review(rare("Body Armours", ...mods([2, "+125 to Evasion Rating\n+42 to maximum Energy Shield"], [2, "97% increased Evasion and Energy Shield"],
+    [3, "+27 to Dexterity"], [3, "60 to 63 Physical Thorns damage"], [6, "9.3 Life Regeneration per second"], [8, "+7% to Cold Resistance"])));
+  const gloves = review(rare("Gloves", ...mods([4, "25% increased Evasion and Energy Shield\n+22 to maximum Life"], [4, "+29% to Cold Resistance"],
+    [7, "Adds 7 to 13 Fire damage to Attacks"], [5, "+62 to maximum Mana"], [1, "Gain 5 Life per Enemy Hit with Attacks"], [2, "Leech 7.71% of Physical Attack Damage as Mana"])));
+  assert.deepEqual([mace.level, chest.level, gloves.level], ["high", "look", "cheap"]); // 3 divine, 5 chaos, 1 chaos
+});
+
+test("una moneda de Prospero no se esconde entre los mágicos", async () => {
+  const coin = "Item Class: x\nRarity: Magic\nProspero's Coin - Thrilling Chase\n--------\nItem Level: 80";
+  assert.equal(valueSession(session(coin), await world().load()).unpriced[0].reason, "coin");
+});
+
 test("raros: sin detalle, sin identificar o sin reglas se dice por qué, y sin precios se revisan igual", async () => {
   const book = await world().load();
   const reason = (raw: string) => valueSession(session(raw), book).unpriced[0].reason;

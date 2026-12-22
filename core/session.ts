@@ -26,7 +26,7 @@ export type Report = {
   doubtful: Money; // parte de `total` que viene de líneas con dudas
 };
 
-export const REASONS: Reason[] = ["source-down", "unreadable", "unidentified", "other-base", "not-listed", "no-details", "no-rules", "magic"];
+export const REASONS: Reason[] = ["coin", "source-down", "unreadable", "unidentified", "other-base", "not-listed", "no-details", "no-rules", "magic"];
 
 export type Rare = { name: string; base: string; copies: number; verdict: Verdict };
 const LEVELS = ["high", "look", "cheap"];

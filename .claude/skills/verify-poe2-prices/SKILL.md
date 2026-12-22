@@ -72,6 +72,7 @@ Capturas útiles (los índices empiezan en 0):
 | `regal-de-sobra` | casi 10 millones de Regal Orb: siempre da aviso |
 | `otra-base` | The Sentry con una base inventada |
 | `raro-bueno`, `raro-lento`, `raro-sin-reglas` | raros inventados con sus modificadores |
+| `moneda-prospero` | moneda mágica que puede valer mucho |
 | `privado-con-separador`, `otro-idioma` | textos con la palabra SECRETO, que no debe aparecer en ningún sitio |
 
 Los precios cambian cada hora. No compruebes valores de únicos: usa Exalted Orb, recuentos y nombres.

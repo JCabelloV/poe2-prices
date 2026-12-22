@@ -1,6 +1,6 @@
 // Texto copiado del juego -> Reading. Es el único módulo que ve el portapapeles.
 
-export type Unpriceable = "magic" | "unidentified" | "unreadable" | "no-details";
+export type Unpriceable = "magic" | "unidentified" | "unreadable" | "no-details" | "coin";
 
 /** Prefijo o sufijo de un raro. */
 export type Mod = {
@@ -30,6 +30,8 @@ export function parseItem(raw: string): Reading | null {
   const [name, base] = nameLines(lines.slice(2));
   if (!name) return UNREADABLE;
 
+  // Es mágica, pero su sufijo puede valer más que casi cualquier único y poe.ninja no la tiene.
+  if (rarity === "Magic" && name.includes("Prospero's Coin")) return { kind: "unpriceable", reason: "coin", label: name };
   if (rarity === "Magic") return { kind: "unpriceable", reason: "magic", label: name };
   if (rarity === "Rare") {
     if (!base || lines.includes("Unidentified")) return { kind: "unpriceable", reason: "unidentified", label: base ?? name };

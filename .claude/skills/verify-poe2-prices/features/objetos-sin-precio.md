@@ -5,7 +5,7 @@ Lo que no se puede valorar se agrupa por motivo en apartados plegados. El texto 
 ## Sub-features
 
 - `sin-precio-ultima` dice el motivo en la última lectura.
-- `sin-precio-grupos` agrupa por motivo y cuenta. Hay ocho motivos: precios sin cargar, ilegible, sin identificar, otra base, no listado, raro sin detalle, raro sin reglas y mágico.
+- `sin-precio-grupos` agrupa por motivo y cuenta. Hay nueve motivos: precios sin cargar, ilegible, sin identificar, otra base, no listado, raro sin detalle, raro sin reglas, moneda de Prospero y mágico.
 - `sin-precio-abrir` despliega los nombres y sigue abierto al copiar más.
 - `sin-precio-idioma` cuenta un objeto en otro idioma sin guardar su texto.
 - `sin-precio-privado` ignora lo que no es un objeto.

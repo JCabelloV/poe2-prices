@@ -84,8 +84,8 @@ No hay una fuente permitida con precios de raros de PoE2: los alijos públicos d
 
 - **Por comprador.** Un raro vale por dos o tres modificadores que sirven a la misma persona. `wanted.ts` tiene una tabla de compradores por tipo de objeto, y se elige el que más aprovecha el objeto. Daño de fuego y de frío en la misma varita no se suman.
 - **Por nivel.** El juego dice el nivel de cada modificador y 1 es el mejor. Los niveles 1 y 2 dan 2 puntos; 3, 4 y los que no traen nivel, 1; el resto, 0. Solo puntúa lo principal para ese comprador. Resistencias y atributos cuentan como complemento.
-- **Veredicto.** `high` pide 4 puntos y 3 modificadores útiles. `look`, 1 punto y 2 útiles, o 3 de nivel 1 o 2. Unas botas sin velocidad de movimiento de nivel 4 o mejor son siempre `cheap`.
-- **Límites.** Los cortes se eligieron mirando 14 raros de ejemplo de Exiled Exchange 2 y solo dos traían precio. No miran la base, la calidad ni el nivel de objeto. Joyas, mapas y tablillas no tienen reglas.
+- **Veredicto.** `high` pide 4 puntos y 3 modificadores útiles sin contar atributos. `look`, 2 puntos y 2 útiles, o 3 de nivel 1 o 2. Unas botas sin velocidad de movimiento de nivel 4 o mejor son siempre `cheap`.
+- **Límites.** Los cortes se eligieron mirando 14 raros de ejemplo de Exiled Exchange 2 y solo dos traían precio. Después se corrigieron con los precios de un jugador: tres de esos raros son ahora una prueba. Siguen siendo muy pocos. No miran la base, la calidad ni el nivel de objeto. Joyas, mapas y tablillas no tienen reglas.
 
 ## Agrupación
 
@@ -102,6 +102,7 @@ No hay una fuente permitida con precios de raros de PoE2: los alijos públicos d
 | `no-details` | raro copiado sin sus modificadores |
 | `no-rules` | raro de un tipo sin reglas, como los mapas |
 | `magic` | fuera de alcance |
+| `coin` | moneda de Prospero: mágica, sin precio en poe.ninja y a veces carísima |
 
 `source-down` y `not-listed` están separados a propósito: decir «no tiene precio» cuando falló la descarga sería mentir. La demo comprueba que líneas y grupos suman todas las lecturas.
 

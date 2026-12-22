@@ -65,7 +65,8 @@ export const reasonText: Record<Reason, string> = {
   "not-listed": "poe.ninja no tiene su precio",
   "no-details": "Raros sin detalle: cópialos con Ctrl+Alt+C para ver sus modificadores",
   "no-rules": "Raros de un tipo que esta app aún no sabe revisar",
-  magic: "Mágicos: esta app no los valora",
+  magic: "Mágicos: esta app no los valora. Alguno puede ser caro",
+  coin: "Puede valer muchísimo según su sufijo: búscala por ese nombre antes de venderla",
 };
 
 const problemText: Record<Problem, string> = {
