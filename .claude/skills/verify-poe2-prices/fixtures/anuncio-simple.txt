@@ -1,0 +1,13 @@
+Item Class: Boots
+Rarity: Rare
+Plain Walk
+Base Inventada
+--------
+Item Level: 80
+--------
++155 to maximum Life
+35% increased Movement Speed
++32% to Fire Resistance
++94 to Stun Threshold
+--------
+Note: ~b/o 2 divine

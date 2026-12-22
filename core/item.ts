@@ -16,6 +16,7 @@ export type Rare = {
   base: string;
   itemClass: string;
   mods: Mod[];
+  detailed: boolean; // false si se copió sin niveles: sirve para comparar, no para juzgar
   totals: Partial<Record<"physicalDps" | "elementalDps" | "armour" | "evasion" | "energyShield", number>>;
   ask: Ask | null; // precio pedido: si lo tiene, es un anuncio
 };
@@ -48,7 +49,7 @@ export function parseItem(raw: string): Reading | null {
     if (!base || lines.includes("Unidentified")) return { kind: "unpriceable", reason: "unidentified", label: base ?? name };
     const mods = readMods(lines);
     if (!mods.length) return { kind: "unpriceable", reason: "no-details", label: name };
-    return { kind: "rare", name, base, itemClass: lines[0].slice("Item Class: ".length), mods, totals: readTotals(lines), ask: readAsk(lines) };
+    return { kind: "rare", name, base, itemClass: lines[0].slice("Item Class: ".length), mods, detailed: isDetailed(lines), totals: readTotals(lines), ask: readAsk(lines) };
   }
   if (rarity === "Unique") {
     return base && !lines.includes("Unidentified") ? { kind: "unique", name, base } : { kind: "unpriceable", reason: "unidentified", label: base ?? name };
@@ -86,8 +87,11 @@ function readTotals(lines: string[]): Rare["totals"] {
   return Object.fromEntries(Object.entries(totals).filter(([, value]) => value > 0));
 }
 
+const isDetailed = (lines: string[]) => lines.some((l) => l.startsWith("{ "));
+
 // Con Ctrl+Alt+C cada modificador lleva delante una línea como: { Prefix Modifier "Fecund" (Tier: 1) — Life }
 function readMods(lines: string[]): Mod[] {
+  if (!isDetailed(lines)) return readPlainMods(lines);
   const mods: Mod[] = [];
   let open: Mod | null = null;
   for (const line of lines) {
@@ -95,15 +99,33 @@ function readMods(lines: string[]): Mod[] {
       const affix = line.match(/^\{ (?:\w+ )?(?:Prefix|Suffix) Modifier\b(?:.*\(Tier: (\d+)\))?/);
       open = affix && { tier: affix[1] ? Number(affix[1]) : null, stats: [], values: [], text: "" };
       if (open) mods.push(open);
-    } else if (open && line) {
-      const clean = line.replace(/ — Unscalable Value$/, "").replace(/ \([a-z ]+\)$/, "").replace(/(\d)\([^)]*\)/g, "$1");
-      open.stats.push(clean.replace(NUMBER, "#"));
-      const numbers = clean.match(NUMBER)?.map(toNumber) ?? [];
-      open.values.push(numbers.length ? numbers.reduce((a, b) => a + b) / numbers.length : 1);
-      open.text += (open.text && ", ") + clean;
-    }
+    } else if (open && line) addStat(open, line);
   }
   return mods.filter((m) => m.stats.length);
+}
+
+// Con Ctrl+C no hay niveles, y un modificador de dos líneas llega como dos. Van juntos en un bloque tras el nivel de objeto.
+const NOT_AFFIX = /\((implicit|rune|enchant|added rune)\)$|^(Grants Skill|Note|Sockets|Requires|Requirements): |^(Corrupted|Twice Corrupted|Mirrored|Split|Sanctified|Unidentified|Unmodifiable|Fractured Item|Desecrated Item)$/;
+function readPlainMods(lines: string[]): Mod[] {
+  const start = lines.findIndex((l) => l.startsWith("Item Level: "));
+  if (start < 0) return [];
+  const mods: Mod[] = [];
+  for (const line of lines.slice(start + 1)) {
+    if (line === SEPARATOR && mods.length) break;
+    if (!line || line === SEPARATOR || NOT_AFFIX.test(line)) continue;
+    const mod: Mod = { tier: null, stats: [], values: [], text: "" };
+    addStat(mod, line);
+    mods.push(mod);
+  }
+  return mods;
+}
+
+function addStat(mod: Mod, line: string) {
+  const clean = line.replace(/ — Unscalable Value$/, "").replace(/ \([a-z ]+\)$/, "").replace(/(\d)\([^)]*\)/g, "$1");
+  const numbers = clean.match(NUMBER)?.map(toNumber) ?? [];
+  mod.stats.push(clean.replace(NUMBER, "#"));
+  mod.values.push(numbers.length ? numbers.reduce((a, b) => a + b) / numbers.length : 1);
+  mod.text += (mod.text && ", ") + clean;
 }
 
 // En cualquier idioma, un objeto empieza por dos líneas "etiqueta: valor", un nombre y un separador.

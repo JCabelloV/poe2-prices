@@ -241,6 +241,14 @@ test("anuncios: repetir actualiza el precio, caducan en una semana y no son obje
   assert.deepEqual(reviewRares([belt(100, "~b/o 5 divine")]), []);
 });
 
+test("el formato simple de Ctrl+C también sirve, y es el mismo anuncio que con detalle", async () => {
+  const plain = session("Item Class: Belts\nRarity: Rare\nCinto 100\nBase\n--------\nItem Level: 80\n--------\n+30 to maximum Life (implicit)\n--------\n+100 to maximum Life\n+32% to Fire Resistance (desecrated)\n--------\nCorrupted\n--------\nNote: ~b/o 2 divine")[0];
+  assert.ok(plain.kind === "rare" && !plain.detailed);
+  assert.deepEqual(plain.mods.map((m) => m.text), ["+100 to maximum Life", "+32% to Fire Resistance"]);
+  assert.equal(market(belt(100, "~b/o 5 divine"), plain).length, 1);
+  assert.equal(estimate(belt(100), market(plain), await world().load())?.matches[0].similarity, 1);
+});
+
 test("armas y armaduras se comparan por su total, con la base incluida", () => {
   const raw = "Item Class: Bows\nRarity: Rare\nA\nB\n--------\nPhysical Damage: 76-124 (augmented)\nElemental Damage: 27-33 (fire), 5-15 (cold)\nAttacks per Second: 1.50\n--------\n" + LIFE;
   const [bow] = session(raw);

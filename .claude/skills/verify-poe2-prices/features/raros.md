@@ -26,10 +26,11 @@ Preconditions: sesión nueva con `$V up --cache-hours 0`.
 - **Primer anuncio.** Da un rango ancho y no se añade a tus raros. `$V copy anuncio-1`, `$V expect 'paragraph: Storm Road \(Base Inventada\) \| piden 2 div'`, `$V expect 'Llevas 1 de este tipo'`, `$V expect 'list item: Gale Trail \(Base Inventada\) \| 0,4 a 10 div'` y `$V expect 'Según 1 anuncio\. Copia más'`.
 - **Cinco anuncios.** El rango se estrecha. `$V copy anuncio-2 anuncio-3 anuncio-4 anuncio-5`, `$V expect 'Según 5 anuncios'`, `$V expect 'list item: Gale Trail \(Base Inventada\) \| 1,\d+ a [23](,\d+)? div'` y `$V expect 'list item: .*Storm Road: 2 div, \d+ % parecido'`.
 - **Prueba.** `$V proof raros/1-precio`.
+- **Anuncio copiado con Ctrl+C.** Sirve igual, aunque no traiga niveles. `$V copy anuncio-simple`, `$V expect 'paragraph: Plain Walk \(Base Inventada\) \| piden 2 div'`, `$V expect 'Según 6 anuncios'` y `$V key ctrl+z`.
 - **En otra moneda.** `$V click Chaos`, `$V expect 'list item: Gale Trail \(Base Inventada\) \| [\d.,]+ a [\d.,]+ chaos'` y `$V proof raros/2-chaos`.
 - **Deshacer un anuncio.** `$V key ctrl+z` y `$V expect 'Según 4 anuncios'`.
 - **Cerrar y abrir.** Los cuatro anuncios siguen guardados. `$V restart`, `$V copy raro-bueno` y `$V expect 'Según 4 anuncios'`.
-- **Otros casos.** `$V copy raro-sin-reglas 20 moneda-prospero`, `$V expect 'paragraph: Puede valer muchísimo según su sufijo'`, `$V expect 'unknown: 1 Raros de un tipo que esta app aún no sabe revisar'` y `$V expect 'unknown: 1 Raros sin detalle: cópialos con Ctrl\+Alt\+C'`.
+- **Otros casos.** `$V copy raro-sin-reglas 20 moneda-prospero`, `$V expect 'paragraph: Puede valer muchísimo según su sufijo'`, `$V expect 'unknown: 1 Raros de un tipo que esta app aún no sabe revisar'` y `$V expect 'unknown: 1 Raros sin detalle'`.
 
 ## Gotchas
 

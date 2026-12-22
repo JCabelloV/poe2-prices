@@ -48,7 +48,8 @@ export function readingText(r: Reading): string {
   }
 }
 
-export function verdictText(v: Verdict): string {
+export function verdictText(v: Verdict, detailed: boolean): string {
+  if (!detailed) return "Copiado sin niveles: con Ctrl+Alt+C te diré mejor qué marcar";
   if (v.missing) return "Sin velocidad de movimiento alta, casi nadie compra unas botas";
   switch (v.level) {
     case "high": return `Varios modificadores buenos para ${v.who}`;
@@ -92,7 +93,7 @@ export const reasonText: Record<Reason, string> = {
   unidentified: "Sin identificar: identifícalos y vuelve a copiarlos",
   "other-base": "Únicos con precio en otras bases, pero no en la tuya",
   "not-listed": "poe.ninja no tiene su precio",
-  "no-details": "Raros sin detalle: cópialos con Ctrl+Alt+C para ver sus modificadores",
+  "no-details": "Raros sin detalle: no veo sus modificadores. Cópialos con Ctrl+Alt+C",
   "no-rules": "Raros de un tipo que esta app aún no sabe revisar",
   magic: "Mágicos: esta app no los valora. Alguno puede ser caro",
   coin: "Puede valer muchísimo según su sufijo: búscala por ese nombre antes de venderla",

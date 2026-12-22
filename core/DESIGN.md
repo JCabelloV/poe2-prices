@@ -90,6 +90,8 @@ No hay una fuente permitida con precios de raros de PoE2: los alijos públicos d
 
 ### Precio por comparación
 
+Sirven los dos formatos del juego. Con Ctrl+Alt+C llegan los niveles, que solo hacen falta para decir qué marcar. Con Ctrl+C no llegan, y basta para comparar.
+
 Un raro con la línea `Note: ~b/o` es un anuncio de otro jugador; sin ella es tuyo. Si copias uno tuyo ya puesto a la venta, contará como anuncio.
 
 `estimate()` toma los 10 anuncios más parecidos de la misma clase y hace cuatro cosas:

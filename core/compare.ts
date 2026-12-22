@@ -16,7 +16,7 @@ const CAUTION = 5; // cuánto cuesta fiarse de la relación entre calidad y prec
 const WEEK = 7 * 24 * 3_600_000;
 const WEIGHT = { core: 3, extra: 1, none: 0.25 };
 
-const idOf = (r: Rare) => JSON.stringify([r.itemClass, r.name, r.base, r.mods.map((m) => m.text)]);
+const idOf = (r: Rare) => JSON.stringify([r.itemClass, r.name, r.base, r.mods.map((m) => m.text).join(", ")]);
 /** Copiar otra vez el mismo anuncio actualiza su precio. Los de hace más de una semana ya no valen. */
 export const remember = (market: Listing[], rare: Rare, now: number): Listing[] => [...recent(forget(market, rare), now), { ...rare, at: now }];
 export const recent = (market: Listing[], now: number): Listing[] => market.filter((l) => now - l.at < WEEK);

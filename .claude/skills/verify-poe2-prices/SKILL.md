@@ -73,6 +73,7 @@ Capturas útiles (los índices empiezan en 0):
 | `otra-base` | The Sentry con una base inventada |
 | `raro-bueno`, `raro-lento`, `raro-sin-reglas` | raros inventados con sus modificadores |
 | `anuncio-1` a `anuncio-5` | anuncios parecidos a `raro-bueno`, a 2 divine |
+| `anuncio-simple` | otro parecido, en el formato sin niveles de Ctrl+C |
 | `moneda-prospero` | moneda mágica que puede valer mucho |
 | `privado-con-separador`, `otro-idioma` | textos con la palabra SECRETO, que no debe aparecer en ningún sitio |
 

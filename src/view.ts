@@ -156,7 +156,7 @@ function rareItem({ rare, copies, verdict }: Reviewed, { market, book, unit }: S
   if (verdict.search.length) item.append(el("p", "ask", "Marca solo esto en el buscador:"), list(verdict.search.map(say.modText)));
   if (verdict.also.length) item.append(el("p", "quiet", `También ayuda: ${say.modsText(verdict.also)}`));
   if (verdict.rest.length) item.append(el("p", "quiet", `No suma: ${say.modsText(verdict.rest)}`));
-  item.append(el("p", "quiet", [say.verdictText(verdict), say.copiesText(copies)].filter(Boolean).join(". ")));
+  item.append(el("p", "quiet", [say.verdictText(verdict, rare.detailed), say.copiesText(copies)].filter(Boolean).join(". ")));
   return item;
 }
 
