@@ -18,22 +18,27 @@ export function parseOverview(data: unknown): Overview | "empty" | "invalid" {
   const { core, lines, items } = object(data);
   if (!Array.isArray(lines)) return "invalid";
   if (!lines.length) return "empty";
-  const exPerDiv = object(object(core).rates).exalted;
-  if (object(core).primary !== "divine" || !positive(exPerDiv)) return "invalid";
+  // Las ligas con mucho comercio cotizan en divine; las demás, como Standard, en exalted.
+  const { primary, rates } = object(core);
+  const { exalted, divine } = object(rates);
+  const divPerUnit = primary === "divine" ? 1 : primary === "exalted" ? divine : null;
+  const exPerDiv = primary === "divine" ? exalted : positive(divine) ? 1 / divine : null;
+  if (!positive(divPerUnit) || !positive(exPerDiv)) return "invalid";
 
   // Solo las respuestas de intercambio traen `items`, con los nombres aparte.
   const names = Array.isArray(items) ? new Map(items.map(object).map((i) => [i.id, i.name])) : null;
   const quotes = new Map<string, Quote>();
   for (const line of lines.map(object)) {
-    const div = line.primaryValue;
-    if (!positive(div)) continue;
+    const price = line.primaryValue;
+    if (!positive(price)) continue;
+    const div = price * divPerUnit;
     const name = names ? names.get(line.id) : line.name;
     const activity = names ? line.volumePrimaryValue : line.listingCount;
     // Sin dato de actividad se cuenta como 0: el precio vale, pero saldrá con aviso.
     const count = positive(activity) ? activity : 0;
     if (!text(name)) continue;
     if (names) {
-      quotes.set(stackKey(name), { div, market: { kind: "units", count: count / div }, weekLow: weekLow(div, line.sparkline) });
+      quotes.set(stackKey(name), { div, market: { kind: "units", count: count / price }, weekLow: weekLow(div, line.sparkline) });
     } else if (text(line.baseType)) {
       quotes.set(uniqueKey(name, line.baseType), { div, market: { kind: "ads", count }, weekLow: weekLow(div, line.sparkLine) });
     }

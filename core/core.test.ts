@@ -130,3 +130,12 @@ test("ligas: misma tolerancia a fallos que los precios", async () => {
   assert.equal(later.state, "old");
   assert.deepEqual(later.state === "old" && later.value.map((l) => l.id), ["Nueva", "Standard"]);
 });
+
+test("una liga que cotiza en exalted se valora igual que una en divine", async () => {
+  const inExalted = { core: { primary: "exalted", rates: { divine: 0.05 } }, items: [{ id: "a", name: "Exalted Orb" }], lines: [{ id: "a", primaryValue: 1, volumePrimaryValue: 100, sparkline: flat }] };
+  const book = await world((type) => (type === "Currency" ? inExalted : { core, lines: [] })).load();
+  const report = valueSession(session(orbs("20/20")), book);
+  near(report.total.div, 1);
+  near(report.total.ex, 20);
+  assert.deepEqual(report.lines[0].doubts, []);
+});
